@@ -16,6 +16,4 @@ Code: https://github.com/Danish-Osahan/medsaver
 
 I'm open to React and React Native roles.
 
-Music: Sascha Ende, ende.app (CC BY 4.0)
-
 #React #NextJS #TypeScript #WebDevelopment #Frontend
