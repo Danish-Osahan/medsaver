@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getGeneric, getAllGenericCodes } from "@/lib/drugs";
 import MoleculeSection from "@/components/molecules";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
+import ReportPriceButton from "@/components/report-price-button";
 
 export const dynamicParams = true;
 
@@ -103,7 +104,19 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
         </section>
       )}
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
+        <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+          SOURCE: PMBJP OFFICIAL PRICE LIST (PMBI.CO.IN)
+        </span>
+        <ReportPriceButton
+          targetType="generic"
+          medicineSlug={g.code}
+          medicineName={g.product}
+          currentMrp={g.mrp}
+        />
+      </div>
+
+      <div className="mt-5">
         <MedicalDisclaimer />
       </div>
     </main>

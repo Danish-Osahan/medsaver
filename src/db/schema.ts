@@ -121,3 +121,45 @@ export const ingestRuns = pgTable("ingest_runs", {
   status: text("status").notNull(), // 'running' | 'success' | 'error'
   notes: text("notes"),
 });
+
+// User-submitted wrong-price / wrong-match / discontinued reports.
+export const priceReports = pgTable(
+  "price_reports",
+  {
+    id: serial("id").primaryKey(),
+    targetType: text("target_type").notNull().default("medicine"), // 'medicine' | 'generic'
+    medicineSlug: text("medicine_slug").notNull(),
+    medicineName: text("medicine_name").notNull(),
+    issueType: text("issue_type").notNull(), // 'wrong_mrp' | 'wrong_generic_match' | 'discontinued' | 'other'
+    reportedPrice: doublePrecision("reported_price"),
+    note: text("note"),
+    email: text("email"),
+    ipHash: text("ip_hash").notNull(),
+    status: text("status").notNull().default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("price_reports_created_at_idx").on(t.createdAt),
+    index("price_reports_slug_idx").on(t.medicineSlug),
+    index("price_reports_ip_hash_idx").on(t.ipHash),
+  ]
+);
+
+// Privacy-friendly, cookie-free self-hosted page views.
+export const pageViews = pgTable(
+  "page_views",
+  {
+    id: serial("id").primaryKey(),
+    path: text("path").notNull(),
+    referrerHost: text("referrer_host"),
+    country: text("country"),
+    deviceClass: text("device_class").notNull(), // 'mobile' | 'tablet' | 'desktop'
+    visitorHash: text("visitor_hash").notNull(), // daily-rotating salted hash of IP + UA
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("page_views_created_at_idx").on(t.createdAt),
+    index("page_views_path_idx").on(t.path),
+    index("page_views_visitor_hash_idx").on(t.visitorHash),
+  ]
+);

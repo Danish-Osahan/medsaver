@@ -5,6 +5,8 @@ import "./globals.css";
 import Mascot from "@/components/mascot";
 import HeaderControls from "@/components/header-controls";
 import ReticleCursor from "@/components/reticle-cursor";
+import AnalyticsBeacon from "@/components/analytics-beacon";
+import FooterLiveCounter from "@/components/footer-live-counter";
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
@@ -46,6 +48,7 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col bg-[var(--bg-void)] text-[var(--ink-primary)] selection:bg-[var(--phosphor)] selection:text-[var(--phosphor-ink)]">
         <ReticleCursor />
+        <AnalyticsBeacon />
         <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-void)]/95">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
             <Link
@@ -89,6 +92,7 @@ export default function RootLayout({
               <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
                 MedSaver · Informational Price Index
               </div>
+              <FooterLiveCounter />
               <p className="mt-2 text-xs leading-relaxed text-[var(--ink-muted)]">
                 MedSaver is informational only. Equivalent listings share the same active
                 ingredient, strength, dosage form, and release type (sustained/extended release is

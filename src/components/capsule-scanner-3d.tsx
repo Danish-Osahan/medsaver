@@ -111,7 +111,7 @@ export default function CapsuleScanner3D() {
       {/* Stage: Pre-rendered Blender Cycles Video (default) or Lazy Interactive WebGL (on click) */}
       <div
         ref={stageRef}
-        className="stage-radial relative h-[320px] w-full overflow-hidden sm:h-[380px]"
+        className="stage-radial relative h-[360px] w-full overflow-hidden sm:h-[430px] lg:h-[490px]"
       >
         {inspect3d ? (
           <LazyCapsuleWebGL split={split} />
@@ -123,7 +123,7 @@ export default function CapsuleScanner3D() {
               src={posterSrc}
               alt="Split pharmaceutical capsule comparing branded Dolo 650 against Jan Aushadhi Paracetamol 650mg"
               width={768}
-              height={640}
+              height={720}
               fetchPriority="high"
               decoding="async"
               className={
@@ -143,7 +143,7 @@ export default function CapsuleScanner3D() {
                 preload="metadata"
                 poster={posterSrc}
                 width={768}
-                height={640}
+                height={720}
                 onLoadedData={() => setVideoReady(true)}
                 onCanPlay={() => setVideoReady(true)}
                 className={

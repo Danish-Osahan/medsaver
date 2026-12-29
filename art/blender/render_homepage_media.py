@@ -445,11 +445,11 @@ def render_hero(total_frames=120, samples=28):
     os.makedirs(out_dir, exist_ok=True)
     rig = setup_studio_scene(include_ring=False)
     s = rig["scene"]
-    # 768x640 (6:5 aspect matching hero stage ~460x380 at ~1.7x retina)
+    # 768x720 tight studio framing so the split capsule fills ~82% of the hero stage height
     s.render.resolution_x = 768
-    s.render.resolution_y = 640
-    rig["cam"].location = (0.0, -9.8, 0.24)
-    rig["cam"].rotation_euler = (Vector((0.0, 0.0, 0.02)) - rig["cam"].location).to_track_quat("-Z", "Y").to_euler()
+    s.render.resolution_y = 720
+    rig["cam"].location = (0.0, -6.75, 0.12)
+    rig["cam"].rotation_euler = (Vector((0.0, 0.0, -0.04)) - rig["cam"].location).to_track_quat("-Z", "Y").to_euler()
     s.cycles.samples = samples
 
     t_start = time.time()
@@ -504,8 +504,22 @@ def main():
 
     if mode == "preview":
         render_preview()
+    elif mode == "hero_preview":
+        out_dir = os.path.join(OUT_BASE, "preview")
+        os.makedirs(out_dir, exist_ok=True)
+        rig = setup_studio_scene(include_ring=False)
+        s = rig["scene"]
+        s.render.resolution_x = 768
+        s.render.resolution_y = 720
+        rig["cam"].location = (0.0, -6.35, 0.16)
+        rig["cam"].rotation_euler = (Vector((0.0, 0.0, 0.02)) - rig["cam"].location).to_track_quat("-Z", "Y").to_euler()
+        s.cycles.samples = 24
+        pose_hero(rig, 0.50)
+        s.render.filepath = os.path.join(out_dir, "hero_50.png")
+        bpy.ops.render.render(write_still=True)
+        print("[HERO PREVIEW DONE]")
     elif mode == "hero":
-        render_hero(total_frames=120, samples=28)
+        render_hero(total_frames=96, samples=24)
     elif mode == "scroll":
         render_scroll(total_frames=96, samples=28)
     else:

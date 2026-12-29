@@ -5,6 +5,7 @@ import MoleculeSection from "@/components/molecules";
 import CountUp from "@/components/count-up";
 import MedicineYearlyEstimator from "@/components/medicine-yearly-estimator";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
+import ReportPriceButton from "@/components/report-price-button";
 
 export const dynamic = "force-dynamic";
 
@@ -285,10 +286,18 @@ export default async function MedicinePage({
         <MoleculeSection molecule={med.saltComposition} cids={med.cids} />
       </div>
 
-      {/* Provenance & Disclaimer */}
-      <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4 text-[11px] text-[var(--ink-muted)]">
-        <span>SOURCES: PMBJP (PMBI.CO.IN) &amp; INDIAN MEDICINE DATASET</span>
-        <span>UPDATED: {updatedDate}</span>
+      {/* Provenance & Report Wrong Price */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
+        <div className="font-mono-tech flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--ink-muted)]">
+          <span>SOURCES: PMBJP (PMBI.CO.IN) &amp; INDIAN MEDICINE DATASET</span>
+          <span>UPDATED: {updatedDate}</span>
+        </div>
+        <ReportPriceButton
+          targetType="medicine"
+          medicineSlug={med.slug}
+          medicineName={med.name}
+          currentMrp={med.mrp}
+        />
       </div>
 
       <div className="mt-5">

@@ -56,8 +56,8 @@ export default function Home() {
             <span className="text-[var(--ink-muted)]">2,439 OFFICIAL PMBJP JAN AUSHADHI SKUS</span>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7">
+          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
+            <div className="lg:col-span-6">
               <h1
                 className="font-display stagger text-[clamp(2.75rem,8.5vw,5.75rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.03em] text-[var(--ink-primary)]"
                 style={{ animationDelay: "0.05s" }}
@@ -103,7 +103,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="stagger lg:col-span-5" style={{ animationDelay: "0.22s" }}>
+            <div className="stagger lg:col-span-6" style={{ animationDelay: "0.22s" }}>
               <CapsuleScanner3D />
             </div>
           </div>

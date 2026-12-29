@@ -52,3 +52,7 @@ CLAUDE.md
 AGENTS.md
 CLAUDE.md
 .netlify
+
+# Local admin secret & python cache
+.admin-token.local
+__pycache__/
