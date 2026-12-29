@@ -45,3 +45,9 @@ next-env.d.ts
 .claude/
 AGENTS.md
 CLAUDE.md
+
+# Keep .env.example tracked
+!.env.example
+.claude/
+AGENTS.md
+CLAUDE.md

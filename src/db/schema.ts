@@ -1,39 +1,116 @@
-import { pgTable, serial, text, integer, doublePrecision, boolean, timestamp } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  serial,
+  text,
+  integer,
+  doublePrecision,
+  boolean,
+  timestamp,
+  index,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
-// A drug = one molecule+strength group (e.g. "Paracetamol 650"), addressed by slug.
-export const drugs = pgTable("drugs", {
-  id: serial("id").primaryKey(),
-  slug: text("slug").notNull().unique(),
-  molecule: text("molecule").notNull(),
-  pack: text("pack").notNull(),
-  cids: integer("cids").array().notNull().default([]), // PubChem CIDs (one per component molecule)
-  pmbjpCode: text("pmbjp_code"), // matched Jan Aushadhi product code, if any
-});
+// A drug = one curated molecule+strength group (e.g. "Paracetamol 650"), addressed by slug.
+export const drugs = pgTable(
+  "drugs",
+  {
+    id: serial("id").primaryKey(),
+    slug: text("slug").notNull().unique(),
+    molecule: text("molecule").notNull(),
+    pack: text("pack").notNull(),
+    cids: integer("cids").array().notNull().default([]),
+    pmbjpCode: text("pmbjp_code"),
+  },
+  (t) => [
+    index("drugs_cids_gin_idx").using("gin", t.cids),
+    index("drugs_molecule_trgm_idx").using("gin", sql`${t.molecule} gin_trgm_ops`),
+  ]
+);
 
-// A brand/product for a drug: branded, generic, or Jan Aushadhi.
-export const brands = pgTable("brands", {
-  id: serial("id").primaryKey(),
-  drugId: integer("drug_id")
-    .notNull()
-    .references(() => drugs.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  maker: text("maker").notNull(),
-  price: doublePrecision("price").notNull(), // pack MRP
-  unit: text("unit").notNull().default(""), // pack label, e.g. "15's"
-  unitCount: integer("unit_count").notNull().default(1), // tablets/units per pack (for ₹/unit compare)
-  kind: text("kind").notNull(), // 'branded' | 'generic' | 'jan'
-  reference: boolean("reference").notNull().default(false), // the well-known branded drug
-});
+// A curated brand/product for a drug: branded, generic, or Jan Aushadhi.
+export const brands = pgTable(
+  "brands",
+  {
+    id: serial("id").primaryKey(),
+    drugId: integer("drug_id")
+      .notNull()
+      .references(() => drugs.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    maker: text("maker").notNull(),
+    price: doublePrecision("price").notNull(),
+    unit: text("unit").notNull().default(""),
+    unitCount: integer("unit_count").notNull().default(1),
+    unitLabel: text("unit_label").notNull().default("tab"),
+    kind: text("kind").notNull(), // 'branded' | 'generic' | 'jan'
+    reference: boolean("reference").notNull().default(false),
+  },
+  (t) => [
+    index("brands_drug_id_idx").on(t.drugId),
+    index("brands_name_trgm_idx").using("gin", sql`${t.name} gin_trgm_ops`),
+  ]
+);
 
 // Real PMBJP (Jan Aushadhi) product catalog — bulk-ingested from the official list.
-export const janAushadhiProducts = pgTable("jan_aushadhi_products", {
-  code: text("code").primaryKey(),
-  product: text("product").notNull(),
-  unit: text("unit").notNull(),
-  unitCount: integer("unit_count").notNull().default(1),
-  mrp: doublePrecision("mrp").notNull(),
-  cids: integer("cids").array().notNull().default([]), // PubChem CIDs (identity for grouping)
-});
+export const janAushadhiProducts = pgTable(
+  "jan_aushadhi_products",
+  {
+    code: text("code").primaryKey(),
+    product: text("product").notNull(),
+    unit: text("unit").notNull(),
+    unitCount: integer("unit_count").notNull().default(1),
+    unitLabel: text("unit_label").notNull().default("tab"),
+    mrp: doublePrecision("mrp").notNull(),
+    pricePerUnit: doublePrecision("price_per_unit").notNull().default(0),
+    cids: integer("cids").array().notNull().default([]),
+    compositionKey: text("composition_key").notNull().default(""),
+    moleculesKey: text("molecules_key").notNull().default(""),
+    dosageForm: text("dosage_form").notNull().default("other"),
+    releaseType: text("release_type").notNull().default("ir"),
+    isNti: boolean("is_nti").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("jan_comp_key_idx").on(t.compositionKey),
+    index("jan_cids_gin_idx").using("gin", t.cids),
+    index("jan_product_trgm_idx").using("gin", sql`${t.product} gin_trgm_ops`),
+  ]
+);
+
+// Wide Indian branded medicine catalog (~246k active medicines) auto-matched to PMBJP by normalized composition.
+export const medicines = pgTable(
+  "medicines",
+  {
+    id: serial("id").primaryKey(),
+    sourceId: text("source_id").notNull().unique(),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    manufacturer: text("manufacturer").notNull(),
+    packSizeLabel: text("pack_size_label").notNull(),
+    unitCount: integer("unit_count").notNull().default(1),
+    unitLabel: text("unit_label").notNull().default("unit"),
+    mrp: doublePrecision("mrp").notNull(),
+    pricePerUnit: doublePrecision("price_per_unit").notNull(),
+    saltComposition: text("salt_composition").notNull(),
+    compositionKey: text("composition_key").notNull(),
+    moleculesKey: text("molecules_key").notNull(),
+    dosageForm: text("dosage_form").notNull(),
+    releaseType: text("release_type").notNull(),
+    isNti: boolean("is_nti").notNull().default(false),
+    ntiMolecules: text("nti_molecules").array().notNull().default([]),
+    janCode: text("jan_code"),
+    janPricePerUnit: doublePrecision("jan_price_per_unit"),
+    savingsPct: integer("savings_pct"),
+    source: text("source").notNull().default("indian-medicine-dataset"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("medicines_comp_key_idx").on(t.compositionKey),
+    index("medicines_jan_code_idx").on(t.janCode),
+    index("medicines_name_trgm_idx").using("gin", sql`${t.name} gin_trgm_ops`),
+    index("medicines_salt_trgm_idx").using("gin", sql`${t.saltComposition} gin_trgm_ops`),
+    index("medicines_name_lower_idx").on(sql`lower(${t.name}) text_pattern_ops`),
+  ]
+);
 
 // One row per ingest run — pipeline observability.
 export const ingestRuns = pgTable("ingest_runs", {
