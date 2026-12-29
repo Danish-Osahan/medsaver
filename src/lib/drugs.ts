@@ -513,6 +513,8 @@ export async function searchDrugs(query: string): Promise<SearchHit[]> {
 export type GenericProduct = {
   code: string;
   product: string;
+  compositionKey: string;
+  dosageForm: string;
   unit: string;
   unitCount: number;
   unitLabel: string;
@@ -575,6 +577,8 @@ export async function getGeneric(code: string): Promise<GenericProduct | undefin
   return {
     code: p.code,
     product: p.product,
+    compositionKey: p.compositionKey,
+    dosageForm: p.dosageForm,
     unit: p.unit,
     unitCount: p.unitCount,
     unitLabel: p.unitLabel || "tab",

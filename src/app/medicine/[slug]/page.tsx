@@ -6,6 +6,10 @@ import CountUp from "@/components/count-up";
 import MedicineYearlyEstimator from "@/components/medicine-yearly-estimator";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
 import ReportPriceButton from "@/components/report-price-button";
+import NppaCeiling from "@/components/nppa-ceiling";
+import ClassAlternativesSection from "@/components/class-alternatives";
+import { getNppaCeilingFor } from "@/lib/nppa-queries";
+import { getClassAlternatives } from "@/lib/alternatives-queries";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +43,10 @@ export default async function MedicinePage({
   if (!med) notFound();
 
   const bestJan = med.janMatches[0];
+  const [nppa, classAlternatives] = await Promise.all([
+    getNppaCeilingFor(med.compositionKey, med.pricePerUnit, med.unitLabel, med.name),
+    getClassAlternatives(med.compositionKey, med.isNti, med.ntiMolecules, med.dosageForm),
+  ]);
   const updatedDate = new Date(med.updatedAt).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
@@ -184,6 +192,8 @@ export default async function MedicinePage({
         </section>
       )}
 
+      {nppa && <NppaCeiling info={nppa} unitLabel={med.unitLabel} />}
+
       {bestJan && (
         <MedicineYearlyEstimator
           brandPricePerUnit={med.pricePerUnit}
@@ -280,6 +290,8 @@ export default async function MedicinePage({
           </ul>
         </section>
       )}
+
+      {classAlternatives && <ClassAlternativesSection data={classAlternatives} />}
 
       {/* Molecular Identity (2D + on-tap 3D) */}
       <div className="mt-6">

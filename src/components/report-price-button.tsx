@@ -91,6 +91,7 @@ export default function ReportPriceButton({
   return (
     <>
       <button
+        id="report-wrong-price"
         ref={triggerRef}
         type="button"
         onClick={handleOpen}

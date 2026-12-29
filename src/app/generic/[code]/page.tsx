@@ -4,6 +4,10 @@ import { getGeneric, getAllGenericCodes } from "@/lib/drugs";
 import MoleculeSection from "@/components/molecules";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
 import ReportPriceButton from "@/components/report-price-button";
+import NppaCeiling from "@/components/nppa-ceiling";
+import ClassAlternativesSection from "@/components/class-alternatives";
+import { getNppaCeilingFor } from "@/lib/nppa-queries";
+import { getClassAlternatives } from "@/lib/alternatives-queries";
 
 export const dynamicParams = true;
 
@@ -24,6 +28,10 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
   if (!g) notFound();
 
   const perU = g.mrp / (g.unitCount > 0 ? g.unitCount : 1);
+  const [nppa, classAlternatives] = await Promise.all([
+    getNppaCeilingFor(g.compositionKey, perU, g.unitLabel, g.product),
+    getClassAlternatives(g.compositionKey, g.isNti, [], g.dosageForm),
+  ]);
   const updatedDate = new Date(g.updatedAt).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
@@ -77,9 +85,13 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
         </div>
       </section>
 
+      {nppa && <NppaCeiling info={nppa} unitLabel={g.unitLabel} />}
+
       <div className="mt-6">
         <MoleculeSection molecule={g.product} cids={g.cids} />
       </div>
+
+      {classAlternatives && <ClassAlternativesSection data={classAlternatives} />}
 
       {g.siblings.length > 0 && (
         <section className="mt-4">

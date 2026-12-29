@@ -6,6 +6,7 @@ import {
   doublePrecision,
   boolean,
   timestamp,
+  date,
   index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -162,4 +163,27 @@ export const pageViews = pgTable(
     index("page_views_path_idx").on(t.path),
     index("page_views_visitor_hash_idx").on(t.visitorHash),
   ]
+);
+
+// NPPA ceiling prices for scheduled formulations (DPCO 2013 / NLEM), one row per notified list entry.
+export const nppaCeilingPrices = pgTable(
+  "nppa_ceiling_prices",
+  {
+    id: serial("id").primaryKey(),
+    sourceList: text("source_list").notNull(), // 'nlem2022' | 'nlem2015' | 'nlem2011'
+    slNo: integer("sl_no").notNull(),
+    formulation: text("formulation").notNull(),
+    salts: text("salts").notNull(),
+    strength: text("strength").notNull().default(""),
+    dosageForm: text("dosage_form").notNull().default(""),
+    unit: text("unit").notNull().default(""),
+    priceUnit: text("price_unit").notNull().default("other"),
+    ceilingPrice: doublePrecision("ceiling_price").notNull(),
+    notificationSo: text("notification_so").notNull(),
+    notificationDate: date("notification_date").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    compositionKey: text("composition_key").notNull().default(""),
+    revised: boolean("revised").notNull().default(false),
+  },
+  (t) => [index("nppa_comp_key_idx").on(t.compositionKey)]
 );
