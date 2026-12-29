@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getMedicine } from "@/lib/drugs";
 import MoleculeSection from "@/components/molecules";
 import CountUp from "@/components/count-up";
+import SavingsGauge3D from "@/components/savings-gauge-3d";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
 
 export const dynamic = "force-dynamic";
@@ -44,197 +45,224 @@ export default async function MedicinePage({
   });
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-5">
-      <div className="flex items-center justify-between gap-3">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      {/* Top utility strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#6bff8e]/15 pb-4">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-emerald-700 dark:text-slate-400"
+          className="font-mono-tech inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[#9bb5a5] transition hover:text-[#6bff8e]"
         >
-          ← Search another medicine
+          ← Scan another medicine
         </Link>
         <Link
           href={`/calculator?add=${encodeURIComponent(med.slug)}`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+          className="font-mono-tech inline-flex items-center gap-1.5 border border-[#6bff8e] bg-[#6bff8e] px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad]"
         >
           + Add to My Medicines
         </Link>
       </div>
 
       {med.isNti && (
-        <div className="mt-4">
+        <div className="mt-5">
           <NtiCaution molecules={med.ntiMolecules} />
         </div>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:px-6 dark:border-slate-700">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
-                {med.name}
-              </h1>
-              <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                Branded
-              </span>
-            </div>
-            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
-              Active ingredient:{" "}
-              <span className="font-semibold text-slate-900 dark:text-white">
-                {med.saltComposition}
-              </span>
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span>{med.manufacturer}</span>
-              <span>·</span>
-              <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                {FORM_LABEL[med.dosageForm] ?? med.dosageForm}
-              </span>
-              <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                {RELEASE_LABEL[med.releaseType] ?? med.releaseType}
-              </span>
-            </div>
+      {/* Split Poster-Scale Branded Readout */}
+      <section className="mt-6 grid grid-cols-1 gap-6 border-b border-[#6bff8e]/15 pb-7 md:grid-cols-12 md:items-end">
+        <div className="md:col-span-8">
+          <div className="font-mono-tech flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-wider">
+            <span className="border border-[#ffb547]/50 bg-[#ffb547]/15 px-2 py-0.5 font-bold text-[#ffb547]">
+              BRANDED SKU
+            </span>
+            <span className="border border-[#6bff8e]/20 bg-[#0d1511] px-2 py-0.5 text-[#9bb5a5]">
+              {FORM_LABEL[med.dosageForm] ?? med.dosageForm}
+            </span>
+            <span className="border border-[#6bff8e]/20 bg-[#0d1511] px-2 py-0.5 text-[#9bb5a5]">
+              {RELEASE_LABEL[med.releaseType] ?? med.releaseType}
+            </span>
           </div>
 
-          <div className="text-right">
-            <div className="text-2xl font-extrabold tabular-nums tracking-tight text-slate-900 dark:text-white">
-              {inr(med.pricePerUnit)}
-              <span className="text-sm font-semibold text-slate-400">/{med.unitLabel}</span>
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              MRP {inr(med.mrp)} · {med.packSizeLabel}
-            </div>
-          </div>
+          <h1 className="font-display mt-3 text-3xl font-extrabold uppercase leading-[0.98] tracking-tight text-[#edf5ef] sm:text-5xl">
+            {med.name}
+          </h1>
+
+          <p className="mt-3 text-sm text-[#9bb5a5]">
+            Active salt:{" "}
+            <span className="font-semibold text-[#edf5ef]">{med.saltComposition}</span>
+          </p>
+          <p className="font-mono-tech mt-1 text-xs text-[#769282]">{med.manufacturer}</p>
         </div>
 
-        {/* Hero savings banner if Jan Aushadhi equivalent exists */}
-        {bestJan ? (
-          <div className="border-b border-slate-200 bg-gradient-to-b from-emerald-50 to-transparent px-5 py-7 text-center sm:px-6 dark:border-slate-700 dark:from-emerald-950/40">
-            <div className="text-xs font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
-              Same-molecule Jan Aushadhi price difference
+        <div className="border-t border-[#6bff8e]/15 pt-4 md:col-span-4 md:border-t-0 md:border-l md:pt-0 md:pl-6 md:text-right">
+          <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#ffb547]">
+            Branded Reference MRP
+          </div>
+          <div className="font-mono-tech mt-1 text-3xl font-bold tabular-nums tracking-tight text-[#ffb547] sm:text-4xl">
+            {inr(med.pricePerUnit)}
+            <span className="text-sm font-normal text-[#9bb5a5]">/{med.unitLabel}</span>
+          </div>
+          <div className="font-mono-tech mt-1 text-xs text-[#769282]">
+            MRP {inr(med.mrp)} · {med.packSizeLabel}
+          </div>
+        </div>
+      </section>
+
+      {/* Spectral Savings Dissection Stage with 3D Comparison Gauge */}
+      {bestJan ? (
+        <section className="reticle-box mt-6 grid grid-cols-1 gap-6 border border-[#6bff8e]/30 bg-[#0a130e] p-5 sm:p-6 md:grid-cols-12 md:items-center">
+          <div className="md:col-span-7">
+            <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+              Same-Molecule Jan Aushadhi Delta
             </div>
             {bestJan.savingsPerUnit > 0 ? (
               <>
-                <div className="mt-1 text-4xl font-black tabular-nums tracking-tight text-emerald-600 sm:text-5xl dark:text-emerald-400">
+                <div className="font-mono-tech mt-2 text-4xl font-bold tabular-nums tracking-tight text-[#6bff8e] sm:text-6xl">
                   <CountUp value={bestJan.savingsPerUnit} />
-                  <span className="text-xl font-bold text-emerald-500/80 sm:text-2xl">
+                  <span className="text-xl font-medium text-[#9bb5a5] sm:text-2xl">
                     /{med.unitLabel}
                   </span>
                 </div>
-                <div className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
-                  <span className="font-bold text-slate-900 dark:text-white">
+                <p className="mt-2 text-sm text-[#9bb5a5]">
+                  <span className="font-bold text-[#edf5ef]">
                     {bestJan.savingsPct}% lower per {med.unitLabel}
                   </span>{" "}
-                  · {bestJan.product} ({inr(bestJan.pricePerUnit)}/{bestJan.unitLabel})
-                </div>
+                  with{" "}
+                  <Link
+                    href={`/generic/${bestJan.code}`}
+                    className="font-semibold text-[#6bff8e] underline underline-offset-4 hover:text-[#93ffad]"
+                  >
+                    {bestJan.product}
+                  </Link>{" "}
+                  ({inr(bestJan.pricePerUnit)}/{bestJan.unitLabel})
+                </p>
               </>
             ) : (
-              <div className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <p className="mt-2 text-sm font-medium text-[#edf5ef]">
                 Jan Aushadhi equivalent ({bestJan.product}) is listed at{" "}
-                {inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}.
-              </div>
+                <span className="font-mono-tech font-bold text-[#6bff8e]">
+                  {inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}
+                </span>
+                .
+              </p>
             )}
           </div>
-        ) : (
-          <div className="border-b border-slate-200 bg-slate-50 px-5 py-5 text-center text-sm text-slate-600 sm:px-6 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
-            No exact Jan Aushadhi (PMBJP) match found for this exact strength, dosage form, and
-            release profile.
-            {med.cheaperBrands.length > 0 && " See same-composition branded options below."}
-          </div>
-        )}
 
-        {/* Jan Aushadhi equivalent(s) */}
-        {med.janMatches.length > 0 && (
-          <div className="border-b border-slate-200 px-4 py-4 sm:px-5 dark:border-slate-700">
-            <div className="px-2 pb-2 text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-              Jan Aushadhi (PMBJP) equivalent{med.janMatches.length > 1 ? "s" : ""}
-            </div>
-            <ul className="space-y-2">
-              {med.janMatches.map((j) => (
-                <li
-                  key={j.code}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-900/70 dark:bg-emerald-950/30"
-                >
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      href={`/generic/${j.code}`}
-                      className="font-bold text-slate-900 hover:text-emerald-700 hover:underline dark:text-white dark:hover:text-emerald-400"
-                    >
-                      {j.product}
-                    </Link>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      PMBJP Code #{j.code} · Official Jan Aushadhi · {j.unit} (MRP {inr(j.mrp)})
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
-                      {inr(j.pricePerUnit)}
-                      <span className="text-xs font-semibold text-emerald-600/70">
-                        /{j.unitLabel}
-                      </span>
-                    </div>
-                    {j.savingsPct > 0 && (
-                      <span className="inline-block rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                        {j.savingsPct}% cheaper
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+          <div className="md:col-span-5">
+            <SavingsGauge3D
+              brandValue={med.pricePerUnit}
+              genericValue={bestJan.pricePerUnit}
+              brandLabel={`BRAND ${inr(med.pricePerUnit)}`}
+              genericLabel={`PMBJP ${inr(bestJan.pricePerUnit)}`}
+            />
           </div>
-        )}
+        </section>
+      ) : (
+        <section className="mt-6 border border-[#6bff8e]/15 bg-[#0a120e] px-5 py-5 text-sm text-[#9bb5a5]">
+          No exact Jan Aushadhi (PMBJP) match found for this exact strength, dosage form, and
+          release profile.
+          {med.cheaperBrands.length > 0 && " See same-composition branded options below."}
+        </section>
+      )}
 
-        {/* Cheapest same-composition branded alternatives */}
-        {med.cheaperBrands.length > 0 && (
-          <div className="border-b border-slate-200 px-4 py-4 sm:px-5 dark:border-slate-700">
-            <div className="px-2 pb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Cheapest same-composition branded alternatives
-            </div>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {med.cheaperBrands.map((alt) => (
+      {/* Jan Aushadhi (PMBJP) Equivalents Ledger */}
+      {med.janMatches.length > 0 && (
+        <section className="mt-8">
+          <div className="font-mono-tech border-b border-[#6bff8e]/20 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+            Official Jan Aushadhi (PMBJP) Match{med.janMatches.length > 1 ? "es" : ""}
+          </div>
+          <ul className="divide-y divide-[#6bff8e]/15 border-b border-[#6bff8e]/15">
+            {med.janMatches.map((j) => (
+              <li
+                key={j.code}
+                className="flex flex-wrap items-center justify-between gap-4 bg-[#0b1510] px-4 py-4 transition hover:bg-[#102018]"
+              >
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/generic/${j.code}`}
+                    className="font-display text-base font-bold text-[#edf5ef] transition hover:text-[#6bff8e]"
+                  >
+                    {j.product}
+                  </Link>
+                  <p className="font-mono-tech mt-1 text-xs text-[#769282]">
+                    PMBJP #{j.code} · {j.unit} · PACK MRP {inr(j.mrp)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className="font-mono-tech text-xl font-bold tabular-nums text-[#6bff8e]">
+                    {inr(j.pricePerUnit)}
+                    <span className="text-xs font-normal text-[#9bb5a5]">/{j.unitLabel}</span>
+                  </div>
+                  {j.savingsPct > 0 && (
+                    <span className="font-mono-tech mt-1 inline-block border border-[#6bff8e]/50 bg-[#6bff8e]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#6bff8e]">
+                      {j.savingsPct}% LOWER
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Cheapest Same-Composition Branded Alternatives */}
+      {med.cheaperBrands.length > 0 && (
+        <section className="mt-8">
+          <div className="font-mono-tech border-b border-[#6bff8e]/15 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9bb5a5]">
+            Cheapest Same-Composition Branded Alternatives
+          </div>
+          <ul className="divide-y divide-[#6bff8e]/10 border-b border-[#6bff8e]/15">
+            {med.cheaperBrands.map((alt) => {
+              const barPct =
+                med.pricePerUnit > 0
+                  ? Math.max(8, Math.min(100, Math.round((alt.pricePerUnit / med.pricePerUnit) * 100)))
+                  : 100;
+              return (
                 <li
                   key={alt.slug}
-                  className="flex flex-wrap items-center justify-between gap-3 px-2 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-4 px-2 py-3.5 transition hover:bg-[#0d1611]"
                 >
                   <div className="min-w-0 flex-1">
                     <Link
                       href={`/medicine/${alt.slug}`}
-                      className="font-semibold text-slate-900 hover:text-emerald-700 hover:underline dark:text-white dark:hover:text-emerald-400"
+                      className="font-display text-sm font-bold text-[#edf5ef] transition hover:text-[#6bff8e]"
                     >
                       {alt.name}
                     </Link>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    <p className="truncate text-xs text-[#769282]">
                       {alt.manufacturer} · {alt.packSizeLabel} (MRP {inr(alt.mrp)})
                     </p>
+                    <div className="mt-1.5 h-1 w-full max-w-xs bg-[#15221b]">
+                      <div className="h-full bg-[#9bb5a5]/65" style={{ width: `${barPct}%` }} />
+                    </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold tabular-nums text-slate-900 dark:text-white">
+                    <div className="font-mono-tech text-base font-bold tabular-nums text-[#edf5ef]">
                       {inr(alt.pricePerUnit)}
-                      <span className="text-xs font-normal text-slate-400">/{alt.unitLabel}</span>
+                      <span className="text-xs font-normal text-[#769282]">/{alt.unitLabel}</span>
                     </div>
                     {alt.savingsPct > 0 && (
-                      <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                        {alt.savingsPct}% lower
+                      <div className="font-mono-tech text-[11px] font-semibold text-[#6bff8e]">
+                        -{alt.savingsPct}%
                       </div>
                     )}
                   </div>
                 </li>
-              ))}
-            </ul>
-          </div>
-        )}
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-        {/* Lightweight 2D molecule viewer (3D loads on tap) */}
+      {/* Molecular Identity (2D + on-tap 3D) */}
+      <div className="mt-6">
         <MoleculeSection molecule={med.saltComposition} cids={med.cids} />
+      </div>
 
-        {/* Source & Last Updated */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 px-5 py-3 text-xs text-slate-500 sm:px-6 dark:bg-slate-950/50 dark:text-slate-400">
-          <span>
-            Sources: PMBJP official catalog (pmbi.co.in) &amp; Indian Medicine Dataset
-          </span>
-          <span>Last updated: {updatedDate}</span>
-        </div>
+      {/* Provenance & Disclaimer */}
+      <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#6bff8e]/15 pt-4 text-[11px] text-[#769282]">
+        <span>SOURCES: PMBJP (PMBI.CO.IN) &amp; INDIAN MEDICINE DATASET</span>
+        <span>UPDATED: {updatedDate}</span>
       </div>
 
       <div className="mt-5">

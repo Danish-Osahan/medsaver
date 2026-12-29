@@ -1,7 +1,6 @@
-// "Pilly" — the MedSaver pill mascot. Pure SVG + CSS so it works in server components
-// (route loaders) and client pages alike. `loading` swaps to a busy animation.
+// Optical Reticle-Capsule emblem for MedSaver. Pure SVG + CSS for server & client use.
 export default function Mascot({
-  size = 36,
+  size = 32,
   loading = false,
   className = "",
 }: {
@@ -13,15 +12,20 @@ export default function Mascot({
     <span
       className={`mascot ${loading ? "mascot--loading" : ""} ${className}`}
       style={{ width: size, height: size }}
-      aria-hidden
+      aria-hidden="true"
     >
-      <svg viewBox="0 0 40 40" width={size} height={size}>
-        <rect x="9" y="5" width="22" height="30" rx="11" fill="#10b981" />
-        <path d="M9 20 h22 v4 a11 11 0 0 1 -11 11 h0 a11 11 0 0 1 -11 -11 z" fill="#ffffff" fillOpacity="0.92" />
-        <rect x="9" y="5" width="22" height="30" rx="11" fill="none" stroke="#0b1220" strokeOpacity="0.15" strokeWidth="1" />
-        <circle className="eye" cx="16" cy="15" r="2.3" fill="#0b1220" />
-        <circle className="eye" cx="24" cy="15" r="2.3" fill="#0b1220" />
-        <path d="M15.5 20.5 q4.5 3.5 9 0" stroke="#0b1220" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      <svg viewBox="0 0 36 36" width={size} height={size} fill="none">
+        {/* Outer optical viewfinder corners */}
+        <path d="M3 10V3H10" stroke="#6bff8e" strokeWidth="2" strokeLinecap="square" />
+        <path d="M26 3H33V10" stroke="#6bff8e" strokeWidth="2" strokeLinecap="square" />
+        <path d="M33 26V33H26" stroke="#6bff8e" strokeWidth="2" strokeLinecap="square" />
+        <path d="M10 33H3V26" stroke="#6bff8e" strokeWidth="2" strokeLinecap="square" />
+        {/* Split capsule: thermal amber top (branded) vs phosphor green bottom (generic) */}
+        <rect x="12" y="7" width="12" height="22" rx="6" stroke="#edf5ef" strokeOpacity="0.28" strokeWidth="1.2" />
+        <path d="M12.6 18V13C12.6 9.9 15 7.6 18 7.6C21 7.6 23.4 9.9 23.4 13V18H12.6Z" fill="#ffb547" />
+        <path d="M12.6 18H23.4V23C23.4 26.1 21 28.4 18 28.4C15 28.4 12.6 26.1 12.6 23V18Z" fill="#6bff8e" />
+        {/* Center calibration hairline */}
+        <line x1="8" y1="18" x2="28" y2="18" stroke="#070b09" strokeWidth="1.5" />
       </svg>
     </span>
   );

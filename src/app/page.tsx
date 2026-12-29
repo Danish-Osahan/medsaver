@@ -4,36 +4,103 @@ import { useState } from "react";
 import Link from "next/link";
 import ShaderHero from "@/components/shader-hero";
 import SearchCombobox from "@/components/search-combobox";
+import CapsuleScanner3D from "@/components/capsule-scanner-3d";
 import { MedicalDisclaimer } from "@/components/disclaimer-banner";
 
-const EXAMPLES = ["Dolo 650", "Pan 40", "Telma 40", "Augmentin 625", "Thyronorm 50", "Glycomet 500"];
-
-const POPULAR = [
-  { slug: "dolo-650-tablet", brand: "Dolo 650", mol: "Paracetamol 650mg", save: "Save ~59%" },
-  { slug: "pan-40-tablet", brand: "Pan 40", mol: "Pantoprazole 40mg", save: "Save ~89%" },
-  { slug: "telma-40-tablet", brand: "Telma 40", mol: "Telmisartan 40mg", save: "Save ~86%" },
-  { slug: "augmentin-625-duo-tablet", brand: "Augmentin 625", mol: "Amoxicillin + Clavulanic", save: "Save ~61%" },
-  { slug: "glycomet-500-sr-tablet", brand: "Glycomet 500 SR", mol: "Metformin 500mg SR", save: "Save ~57%" },
-  { slug: "azithral-500-tablet", brand: "Azithral 500", mol: "Azithromycin 500mg", save: "Save ~50%" },
-  { slug: "ecosprin-75-tablet", brand: "Ecosprin 75", mol: "Aspirin 75mg", save: "Save ~47%" },
-  { slug: "thyronorm-50mcg-tablet", brand: "Thyronorm 50", mol: "Levothyroxine 50mcg · NTI", save: "Save ~58%" },
+const EXAMPLES = [
+  "Dolo 650",
+  "Pan 40",
+  "Telma 40",
+  "Augmentin 625",
+  "Thyronorm 50",
+  "Glycomet 500",
 ];
 
-const STEPS = [
+const POPULAR = [
   {
-    n: "1",
-    t: "Search any Indian medicine",
-    d: "Type a brand name (even with typos like paracetmol or Dolo-650) or a salt composition.",
+    idx: "01",
+    slug: "dolo-650-tablet",
+    brand: "Dolo 650",
+    mol: "Paracetamol 650mg",
+    savePct: 59,
+    nti: false,
   },
   {
-    n: "2",
-    t: "Compare exact equivalents",
-    d: "Matched by same active molecules, same strength, same dosage form, and same release type (SR never mixed with IR).",
+    idx: "02",
+    slug: "pan-40-tablet",
+    brand: "Pan 40",
+    mol: "Pantoprazole 40mg",
+    savePct: 89,
+    nti: false,
   },
   {
-    n: "3",
-    t: "Calculate monthly savings",
-    d: "Add your family's regular medicines to see monthly and yearly cost differences at Jan Aushadhi.",
+    idx: "03",
+    slug: "telma-40-tablet",
+    brand: "Telma 40",
+    mol: "Telmisartan 40mg",
+    savePct: 86,
+    nti: false,
+  },
+  {
+    idx: "04",
+    slug: "augmentin-625-duo-tablet",
+    brand: "Augmentin 625",
+    mol: "Amoxicillin + Clavulanic",
+    savePct: 61,
+    nti: false,
+  },
+  {
+    idx: "05",
+    slug: "glycomet-500-sr-tablet",
+    brand: "Glycomet 500 SR",
+    mol: "Metformin 500mg · SR",
+    savePct: 57,
+    nti: false,
+  },
+  {
+    idx: "06",
+    slug: "azithral-500-tablet",
+    brand: "Azithral 500",
+    mol: "Azithromycin 500mg",
+    savePct: 50,
+    nti: false,
+  },
+  {
+    idx: "07",
+    slug: "ecosprin-75-tablet",
+    brand: "Ecosprin 75",
+    mol: "Aspirin 75mg",
+    savePct: 47,
+    nti: false,
+  },
+  {
+    idx: "08",
+    slug: "thyronorm-50mcg-tablet",
+    brand: "Thyronorm 50",
+    mol: "Levothyroxine 50mcg",
+    savePct: 58,
+    nti: true,
+  },
+];
+
+const RULES = [
+  {
+    code: "R-01",
+    title: "Exact salt & strength",
+    detail:
+      "Matched on active ingredient, milligram strength, and dosage form — never by loose category.",
+  },
+  {
+    code: "R-02",
+    title: "Release lock (SR ≠ IR)",
+    detail:
+      "Sustained, extended, and delayed-release tablets are never paired with plain immediate-release generics.",
+  },
+  {
+    code: "R-03",
+    title: "NTI drugs flagged",
+    detail:
+      "Narrow therapeutic index medicines like Levothyroxine carry a visible doctor-consultation caution.",
   },
 ];
 
@@ -42,134 +109,189 @@ export default function Home() {
 
   return (
     <main className="flex-1">
-      {/* HERO — full-bleed animated shader */}
-      <section className="relative isolate z-20 flex min-h-[78vh] flex-col items-center justify-center px-5 py-16 text-center sm:py-20">
+      {/* HERO — Asymmetric Optical Price Scanner Stage + Interactive 3D Split Capsule */}
+      <section className="relative isolate z-20 overflow-hidden border-b border-[#6bff8e]/15">
         <ShaderHero />
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(120%_90%_at_50%_10%,rgba(6,14,20,0.28),rgba(6,14,20,0.74))]" />
+        <div
+          aria-hidden="true"
+          className="optical-grid pointer-events-none absolute inset-0 -z-10 opacity-70"
+        />
+        <div
+          aria-hidden="true"
+          className="scanlines pointer-events-none absolute inset-0 -z-10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,11,9,0.35)_0%,rgba(7,11,9,0.9)_100%)]"
+        />
 
-        <span
-          className="stagger inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-100 backdrop-blur"
-          style={{ animationDelay: "0.05s" }}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-          246,064 Indian brands · Official Jan Aushadhi (PMBJP) prices
-        </span>
+        <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-14 sm:px-6 sm:pt-12 sm:pb-20">
+          {/* Top telemetry strip */}
+          <div className="font-mono-tech stagger flex flex-wrap items-center justify-between gap-2 border-b border-[#6bff8e]/15 pb-3 text-[11px] uppercase tracking-[0.14em] text-[#9bb5a5]">
+            <div className="flex items-center gap-2">
+              <span className="inline-block h-2 w-2 bg-[#6bff8e]" aria-hidden="true" />
+              <span>246,064 INDIAN BRANDS INDEXED</span>
+            </div>
+            <span className="text-[#769282]">2,439 OFFICIAL PMBJP JAN AUSHADHI SKUS</span>
+          </div>
 
-        <h1
-          className="stagger mx-auto mt-5 max-w-4xl text-balance text-4xl font-extrabold leading-[1.04] tracking-tight text-white sm:text-6xl md:text-7xl"
-          style={{ animationDelay: "0.12s" }}
-        >
-          The same molecule.
-          <br />
-          <span className="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">
-            Up to 90% cheaper.
-          </span>
-        </h1>
+          {/* Main asymmetric grid: Stacked poster headline + Search on left, Interactive 3D Split Capsule on right */}
+          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-7">
+              <h1
+                className="font-display stagger text-[clamp(2.75rem,8.5vw,5.75rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.03em] text-[#edf5ef]"
+                style={{ animationDelay: "0.05s" }}
+              >
+                CHECK THE
+                <br />
+                <span className="text-[#6bff8e]">SALT,</span> NOT
+                <br />
+                THE BRAND.
+              </h1>
 
-        <p
-          className="stagger mx-auto mt-4 max-w-xl text-balance text-base text-white/85 sm:text-lg"
-          style={{ animationDelay: "0.2s" }}
-        >
-          Search almost any branded medicine in India to see its same-composition Jan Aushadhi
-          generic equivalent and per-unit price comparison.
-        </p>
+              <p
+                className="stagger mt-5 max-w-xl text-sm leading-relaxed text-[#9bb5a5] sm:text-base"
+                style={{ animationDelay: "0.1s" }}
+              >
+                Split open the brand markup. Search any Indian medicine to inspect its exact
+                same-molecule PMBJP Jan Aushadhi generic price per tablet, capsule, or ml.
+              </p>
 
-        <div className="mt-8 w-full max-w-2xl">
-          <SearchCombobox
-            variant="hero"
-            externalQuery={exampleQuery}
-            onQueryChange={setExampleQuery}
-          />
-        </div>
+              {/* Primary Search Instrument */}
+              <div className="mt-7 max-w-2xl">
+                <SearchCombobox
+                  variant="hero"
+                  externalQuery={exampleQuery}
+                  onQueryChange={setExampleQuery}
+                />
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-white/80">
-          <span className="font-semibold text-white/60">Try:</span>
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex}
-              type="button"
-              onClick={() => setExampleQuery(ex)}
-              className="rounded-full border border-white/20 bg-white/10 px-3 py-1 font-medium text-white backdrop-blur transition hover:bg-white/20"
-            >
-              {ex}
-            </button>
-          ))}
-        </div>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono-tech mr-1 text-[11px] uppercase tracking-wider text-[#769282]">
+                    Samples:
+                  </span>
+                  {EXAMPLES.map((ex) => (
+                    <button
+                      key={ex}
+                      type="button"
+                      onClick={() => setExampleQuery(ex)}
+                      className="font-mono-tech border border-[#6bff8e]/20 bg-[#0d1511]/90 px-2.5 py-1 text-xs text-[#9bb5a5] transition hover:border-[#6bff8e] hover:text-[#6bff8e]"
+                    >
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-        {/* Main CTA: My Medicines Savings Calculator */}
-        <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
-          <Link
-            href="/calculator"
-            className="inline-flex items-center gap-2 rounded-full bg-emerald-400 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-300 active:scale-95"
-          >
-            Calculate your family&apos;s monthly savings →
-          </Link>
+              {/* Action strip */}
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/calculator"
+                  className="font-mono-tech inline-flex items-center gap-2 border border-[#6bff8e] bg-[#6bff8e] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad] active:scale-[0.98]"
+                >
+                  Calculate family monthly savings →
+                </Link>
+                <Link
+                  href="/generic/511"
+                  className="font-mono-tech inline-flex items-center gap-2 border border-[#6bff8e]/25 bg-[#0d1511]/80 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#edf5ef] transition hover:border-[#6bff8e] hover:text-[#6bff8e]"
+                >
+                  Browse PMBJP #511
+                </Link>
+              </div>
+            </div>
+
+            {/* Interactive Three.js 3D Split Capsule Centerpiece */}
+            <div className="stagger lg:col-span-5" style={{ animationDelay: "0.14s" }}>
+              <CapsuleScanner3D />
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Popular comparisons */}
-      <section className="mx-auto max-w-5xl px-5 py-14">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* CROWD OF SMALL PARTS — Dense Pharmacy Shelf Ledger */}
+      <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#6bff8e]/20 pb-4">
           <div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Common Indian medicines
+            <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+              High-Frequency Indian Prescriptions
+            </div>
+            <h2 className="font-display mt-1 text-2xl font-extrabold uppercase tracking-tight text-[#edf5ef] sm:text-3xl">
+              Pharmacy Shelf Index
             </h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Tap any brand to see its matched Jan Aushadhi generic and cheaper alternatives.
-            </p>
           </div>
           <Link
             href="/calculator"
-            className="text-sm font-bold text-emerald-700 hover:underline dark:text-emerald-400"
+            className="font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#6bff8e] hover:underline"
           >
-            Open savings calculator →
+            Open savings ledger →
           </Link>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {POPULAR.map((p) => (
-            <Link
-              key={p.slug}
-              href={`/medicine/${p.slug}`}
-              className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-emerald-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-extrabold text-slate-900 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-400">
+        <div className="grid grid-cols-1 border-l border-[#6bff8e]/15 sm:grid-cols-2 lg:grid-cols-4">
+          {POPULAR.map((p) => {
+            const genericWidth = Math.max(10, 100 - p.savePct);
+            return (
+              <Link
+                key={p.slug}
+                href={`/medicine/${p.slug}`}
+                className="group relative flex flex-col justify-between border-r border-b border-[#6bff8e]/15 bg-[#090f0c] p-4 transition hover:bg-[#101c15]"
+              >
+                <div>
+                  <div className="font-mono-tech flex items-center justify-between text-[11px] text-[#769282]">
+                    <span>{p.idx}</span>
+                    <div className="flex items-center gap-1.5">
+                      {p.nti && (
+                        <span className="border border-[#ffb547]/50 bg-[#ffb547]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#ffb547]">
+                          NTI
+                        </span>
+                      )}
+                      <span className="font-bold text-[#6bff8e]">-{p.savePct}%</span>
+                    </div>
+                  </div>
+
+                  <h3 className="font-display mt-2.5 text-lg font-extrabold tracking-tight text-[#edf5ef] transition-colors group-hover:text-[#6bff8e]">
                     {p.brand}
-                  </span>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    {p.save}
-                  </span>
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#9bb5a5]">{p.mol}</p>
                 </div>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{p.mol}</p>
-              </div>
-              <span className="mt-3 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                Compare prices →
-              </span>
-            </Link>
-          ))}
+
+                <div className="mt-4">
+                  <div className="h-1.5 w-full bg-[#ffb547]/35">
+                    <div
+                      className="h-full bg-[#6bff8e] transition-all group-hover:bg-[#93ffad]"
+                      style={{ width: `${genericWidth}%` }}
+                    />
+                  </div>
+                  <div className="font-mono-tech mt-2 flex items-center justify-between text-[10px] uppercase tracking-wider text-[#769282]">
+                    <span>PMBJP MATCH</span>
+                    <span className="text-[#9bb5a5] group-hover:text-[#6bff8e]">OPEN →</span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="mx-auto max-w-5xl px-5 pb-12">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {STEPS.map((s) => (
-            <div
-              key={s.n}
-              className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-900/60"
-            >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">
-                {s.n}
-              </span>
-              <h3 className="mt-3 font-bold text-slate-900 dark:text-white">{s.t}</h3>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{s.d}</p>
-            </div>
-          ))}
+      {/* MATCHING PROTOCOL SPEC STRIP */}
+      <section className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
+        <div className="border border-[#6bff8e]/20 bg-[#0a120e]">
+          <div className="font-mono-tech border-b border-[#6bff8e]/15 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#769282]">
+            Equivalence Matching Rules
+          </div>
+          <div className="grid grid-cols-1 divide-y divide-[#6bff8e]/15 md:grid-cols-3 md:divide-x md:divide-y-0">
+            {RULES.map((r) => (
+              <div key={r.code} className="p-5">
+                <span className="font-mono-tech text-xs font-bold text-[#6bff8e]">{r.code}</span>
+                <h3 className="font-display mt-1.5 text-base font-bold text-[#edf5ef]">
+                  {r.title}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#9bb5a5]">{r.detail}</p>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div className="mt-8">
+        <div className="mt-6">
           <MedicalDisclaimer />
         </div>
       </section>

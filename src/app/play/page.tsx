@@ -67,7 +67,7 @@ export default function PlayPage() {
   }
 
   function share() {
-    const text = `I got a streak of ${best} on MedSaver's Guess the Molecule! 🧪`;
+    const text = `I got a streak of ${best} on MedSaver's Molecule ID!`;
     navigator.clipboard?.writeText(text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
@@ -75,51 +75,58 @@ export default function PlayPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-xl flex-1 px-5 py-6">
-      <div className="flex items-center justify-between">
-        <Link href="/" className="text-sm font-medium text-slate-500 hover:text-emerald-700">
-          ← Back
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <div className="flex items-center justify-between border-b border-[#6bff8e]/15 pb-4">
+        <Link
+          href="/"
+          className="font-mono-tech text-xs font-medium uppercase tracking-wider text-[#9bb5a5] transition hover:text-[#6bff8e]"
+        >
+          ← Scanner Home
         </Link>
-        <div className="flex items-center gap-3 text-sm font-bold">
-          <span className="text-emerald-600">🔥 {streak}</span>
-          <span className="text-slate-400">Best: {mounted ? best : 0}</span>
+        <div className="font-mono-tech flex items-center gap-4 text-xs uppercase tracking-wider">
+          <span className="font-bold text-[#6bff8e]">STREAK {streak}</span>
+          <span className="text-[#769282]">BEST {mounted ? best : 0}</span>
         </div>
       </div>
 
-      <h1 className="mt-4 text-center text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-        Guess the Molecule
-      </h1>
-      <p className="mt-1 text-center text-sm text-slate-500">
-        Rotate the 3D structure and name the active drug.
-      </p>
+      <div className="mt-6">
+        <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+          3D Spectroscopy Challenge
+        </div>
+        <h1 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-tight text-[#edf5ef] sm:text-4xl">
+          Molecule ID
+        </h1>
+        <p className="mt-1.5 text-sm text-[#9bb5a5]">
+          Rotate the 3D conformer and identify the active pharmaceutical compound.
+        </p>
+      </div>
 
-      <div className="mt-5">
+      <div className="reticle-box mt-6">
         {mounted ? (
           <Molecule3D key={round.target.cid} cid={round.target.cid} heightClass="h-[340px]" />
         ) : (
-          <div className="h-[340px] animate-pulse rounded-xl bg-slate-100 dark:bg-slate-900" />
+          <div className="h-[340px] animate-pulse border border-[#6bff8e]/20 bg-[#0a120e]" />
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {round.options.map((o) => {
           const isTarget = o.name === round.target.name;
           const isPicked = picked === o.name;
           const state = !picked
-            ? "border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-emerald-950/30"
+            ? "border-[#6bff8e]/20 bg-[#0a120e] text-[#edf5ef] hover:border-[#6bff8e] hover:bg-[#101e16]"
             : isTarget
-              ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+              ? "border-[#6bff8e] bg-[#6bff8e]/15 text-[#6bff8e]"
               : isPicked
-                ? "border-red-400 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                : "border-slate-200 bg-white opacity-50 dark:border-slate-700 dark:bg-slate-900";
+                ? "border-[#ff5c5c] bg-[#ff5c5c]/15 text-[#ff5c5c]"
+                : "border-[#6bff8e]/10 bg-[#080d0a] text-[#769282] opacity-55";
           return (
             <button
               key={o.cid}
               onClick={() => choose(o.name)}
               disabled={!!picked}
               className={
-                "rounded-xl border px-4 py-3.5 text-center font-bold text-slate-900 transition dark:text-white " +
-                state
+                "font-display border px-4 py-3.5 text-left text-sm font-bold transition " + state
               }
             >
               {o.name}
@@ -129,20 +136,20 @@ export default function PlayPage() {
       </div>
 
       {picked && (
-        <div className="mt-5 text-center">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border border-[#6bff8e]/20 bg-[#0a120e] p-4">
           <p
             className={
-              "text-lg font-extrabold " +
-              (correct ? "text-emerald-600 dark:text-emerald-400" : "text-red-500")
+              "font-display text-base font-extrabold " +
+              (correct ? "text-[#6bff8e]" : "text-[#ff5c5c]")
             }
           >
-            {correct ? "Correct! 🎉" : `Nope — it's ${round.target.name}`}
+            {correct ? "MATCH CONFIRMED" : `MISSED — ${round.target.name}`}
           </p>
           <button
             onClick={next}
-            className="mt-3 rounded-full bg-emerald-600 px-8 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-95"
+            className="font-mono-tech border border-[#6bff8e] bg-[#6bff8e] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad]"
           >
-            Next molecule →
+            Next compound →
           </button>
         </div>
       )}
@@ -150,9 +157,9 @@ export default function PlayPage() {
       <div className="mt-8 text-center">
         <button
           onClick={share}
-          className="text-sm font-semibold text-slate-500 underline-offset-4 hover:text-emerald-700 hover:underline dark:text-slate-400"
+          className="font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#769282] underline-offset-4 hover:text-[#6bff8e] hover:underline"
         >
-          {copied ? "Copied! ✓" : "Share your best streak"}
+          {copied ? "Copied to clipboard ✓" : "Share best streak"}
         </button>
       </div>
     </main>

@@ -11,7 +11,7 @@ export default function CountUp({ value }: { value: number }) {
 
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const dur = reduced ? 0 : 900;
+    const dur = reduced ? 0 : 800;
     let start: number | null = null;
     let raf = 0;
 
@@ -33,7 +33,7 @@ export default function CountUp({ value }: { value: number }) {
   }, [value]);
 
   return (
-    <span ref={spanRef} className="inline-block">
+    <span ref={spanRef} className="inline-block tabular-nums">
       {text}
     </span>
   );

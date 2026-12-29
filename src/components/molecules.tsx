@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 /** Interactive 3D viewer (3Dmol.js), only mounted when the user taps "View in 3D". */
 export function Molecule3D({
   cid,
-  heightClass = "h-[360px]",
+  heightClass = "h-[340px]",
 }: {
   cid: number;
   heightClass?: string;
@@ -30,15 +30,19 @@ export function Molecule3D({
         if (dead || !el) return;
 
         el.innerHTML = "";
-        viewer = $3Dmol.createViewer(el, { backgroundColor: "0xffffff", backgroundAlpha: 0 });
+        viewer = $3Dmol.createViewer(el, { backgroundColor: "0x0a120e", backgroundAlpha: 1 });
         (viewer as unknown as { addModel: (s: string, f: string) => void }).addModel(sdf, "sdf");
         (viewer as unknown as { setStyle: (a: object, b: object) => void }).setStyle(
           {},
-          { stick: { radius: 0.14, colorscheme: "Jmol" }, sphere: { scale: 0.28, colorscheme: "Jmol" } }
+          {
+            stick: { radius: 0.14, colorscheme: "Jmol" },
+            sphere: { scale: 0.28, colorscheme: "Jmol" },
+          }
         );
         (viewer as unknown as { zoomTo: () => void }).zoomTo();
         (viewer as unknown as { render: () => void }).render();
-        viewer.spin(true);
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!reduced) viewer.spin(true);
         setStatus("ready");
       } catch {
         if (!dead) setStatus("error");
@@ -57,15 +61,17 @@ export function Molecule3D({
   }, [cid]);
 
   return (
-    <div className={`relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950 ${heightClass}`}>
+    <div
+      className={`relative overflow-hidden border border-[#6bff8e]/25 bg-[#0a120e] ${heightClass}`}
+    >
       <div ref={ref} className="h-full w-full" />
       {status === "loading" && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-medium text-slate-500">
-          Loading interactive 3D structure…
+        <div className="font-mono-tech pointer-events-none absolute inset-0 flex items-center justify-center text-xs uppercase tracking-wider text-[#6bff8e]">
+          Loading 3D conformer…
         </div>
       )}
       {status === "error" && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-xs text-slate-500">
+        <div className="font-mono-tech pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-xs text-[#769282]">
           3D conformer unavailable from PubChem.
         </div>
       )}
@@ -81,14 +87,14 @@ function MoleculeCard({ cid, combo }: { cid: number; combo: boolean }) {
       <div className="space-y-2">
         <Molecule3D
           cid={cid}
-          heightClass={combo ? "h-[300px]" : "h-[360px] sm:h-[400px]"}
+          heightClass={combo ? "h-[280px]" : "h-[340px] sm:h-[380px]"}
         />
-        <div className="flex items-center justify-between text-[0.72rem] text-slate-400">
+        <div className="font-mono-tech flex items-center justify-between text-[11px] uppercase tracking-wider text-[#769282]">
           <span>Drag to rotate · scroll to zoom</span>
           <button
             type="button"
             onClick={() => setShow3d(false)}
-            className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+            className="font-semibold text-[#6bff8e] hover:underline"
           >
             Back to 2D
           </button>
@@ -98,26 +104,28 @@ function MoleculeCard({ cid, combo }: { cid: number; combo: boolean }) {
   }
 
   return (
-    <div className="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-950/70">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/PNG?image_size=400x260`}
-        alt={`2D chemical structure for PubChem CID ${cid}`}
-        width={400}
-        height={260}
-        loading="lazy"
-        className="h-44 w-auto max-w-full rounded-lg bg-white object-contain p-2"
-      />
-      <div className="mt-3 flex w-full items-center justify-between gap-2">
-        <span className="text-[0.72rem] text-slate-500 dark:text-slate-400">
-          PubChem CID {cid}
+    <div className="reticle-box flex flex-col justify-between border border-[#6bff8e]/20 bg-[#0a120e] p-4">
+      <div className="flex items-center justify-center bg-[#070b09] p-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/PNG?image_size=400x260`}
+          alt={`2D chemical structure for PubChem CID ${cid}`}
+          width={400}
+          height={260}
+          loading="lazy"
+          className="h-44 w-auto max-w-full object-contain invert brightness-95 contrast-125 mix-blend-screen"
+        />
+      </div>
+      <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-[#6bff8e]/10 pt-3">
+        <span className="font-mono-tech text-[11px] uppercase tracking-wider text-[#769282]">
+          PUBCHEM CID {cid}
         </span>
         <button
           type="button"
           onClick={() => setShow3d(true)}
-          className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+          className="font-mono-tech border border-[#6bff8e]/35 bg-[#6bff8e]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#6bff8e] transition hover:bg-[#6bff8e] hover:text-[#041209]"
         >
-          View interactive 3D
+          Inspect 3D
         </button>
       </div>
     </div>
@@ -134,19 +142,19 @@ export default function MoleculeSection({
   if (!cids.length) return null;
   const combo = cids.length > 1;
   return (
-    <div className="border-b border-slate-200 px-6 py-6 dark:border-slate-700">
-      <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        Same active molecule
+    <section className="border-t border-[#6bff8e]/15 py-6">
+      <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+        Molecular Identity
       </div>
-      <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
-        Every equivalent listed here contains the same active ingredient —{" "}
-        <span className="font-semibold text-slate-900 dark:text-white">{molecule}</span>.
+      <p className="mt-1.5 mb-4 text-sm text-[#9bb5a5]">
+        Every matched product contains the exact same active compound:{" "}
+        <span className="font-semibold text-[#edf5ef]">{molecule}</span>.
       </p>
       <div className={combo ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : ""}>
         {cids.map((cid) => (
           <MoleculeCard key={cid} cid={cid} combo={combo} />
         ))}
       </div>
-    </div>
+    </section>
   );
 }

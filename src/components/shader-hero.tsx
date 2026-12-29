@@ -1,31 +1,43 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { MeshGradient } from "@paper-design/shaders-react";
 
 const emptySubscribe = () => () => {};
 
-/** Animated hero background using paper.design's WebGL MeshGradient shader. */
+/** Calibrated low-key optical phosphor shader behind the hero stage; respects prefers-reduced-motion. */
 export default function ShaderHero() {
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
+  const [reducedMotion, setReducedMotion] = useState(false);
 
-  if (!mounted) {
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  if (!mounted || reducedMotion) {
     return (
-      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-800 via-emerald-900 to-slate-950" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(90%_80%_at_75%_20%,rgba(28,112,62,0.28),rgba(7,11,9,0.96)_70%)]"
+      />
     );
   }
 
   return (
-    <div className="absolute inset-0 -z-10">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-55">
       <MeshGradient
-        colors={["#052e2b", "#0a6b4e", "#10b981", "#0b1220", "#083344"]}
-        distortion={1}
-        swirl={0.65}
-        speed={0.4}
+        colors={["#050a07", "#0a2416", "#165232", "#070b09", "#1d3816"]}
+        distortion={0.75}
+        swirl={0.45}
+        speed={0.22}
         style={{ width: "100%", height: "100%" }}
       />
     </div>

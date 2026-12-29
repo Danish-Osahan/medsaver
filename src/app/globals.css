@@ -1,86 +1,146 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-void: #070b09;
+  --bg-surface: #0d1511;
+  --bg-elevated: #121e18;
+  --bg-hover: #17271f;
+  --border-hairline: rgba(107, 255, 142, 0.14);
+  --border-strong: rgba(107, 255, 142, 0.34);
+  --ink-primary: #edf5ef;
+  --ink-secondary: #9bb5a5;
+  --ink-muted: #769282;
+  --phosphor: #6bff8e;
+  --phosphor-dim: #26994a;
+  --thermal: #ffb547;
+  --thermal-dim: #9c6210;
+  --alert: #ff5c5c;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-void);
+  --color-foreground: var(--ink-primary);
+  --font-display: var(--font-bricolage);
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-plex-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
 }
 
-/* --- motion (anime.js-style stagger + count-up pop) --- */
+.font-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
+
+.font-mono-tech {
+  font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Subtle optical scanline texture — sits strictly behind/below content, never over text */
+.optical-grid {
+  background-image:
+    linear-gradient(to right, rgba(107, 255, 142, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(107, 255, 142, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(107, 255, 142, 0.03) 0px,
+    rgba(107, 255, 142, 0.03) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+/* Corner reticle brackets for instrument panels */
+.reticle-box {
+  position: relative;
+}
+.reticle-box::before,
+.reticle-box::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  border-color: rgba(107, 255, 142, 0.55);
+}
+.reticle-box::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid;
+  border-left: 2px solid;
+}
+.reticle-box::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid;
+  border-right: 2px solid;
+}
+
+/* --- motion --- */
 @keyframes fadeup {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-.stagger { animation: fadeup 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.stagger {
+  animation: fadeup 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 
 @keyframes pop {
   0% { transform: scale(1); }
-  40% { transform: scale(1.09); }
+  40% { transform: scale(1.06); }
   100% { transform: scale(1); }
 }
-.countup-pop { animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.countup-pop {
+  animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
 
 @keyframes grow {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-.bar-grow { transform-origin: left; animation: grow 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
-
-/* --- mascot "Pilly" — header + loaders --- */
-.mascot { display: inline-grid; place-items: center; line-height: 0; }
-.mascot svg { transform-origin: center; will-change: transform; animation: mascot-idle 6s ease-in-out infinite; }
-.mascot .eye { transform-box: fill-box; transform-origin: center; animation: mascot-blink 4.5s infinite; }
-.mascot-link:hover .mascot svg { animation: mascot-spin 0.7s cubic-bezier(0.3, 1.4, 0.4, 1); }
-
-/* busy loader variant — bouncy spin */
-.mascot--loading svg { animation: mascot-load 1s cubic-bezier(0.5, 0, 0.5, 1) infinite; }
-
-/* idle: gentle sway, then an occasional hop */
-@keyframes mascot-idle {
-  0%, 55% { transform: translateY(0) rotate(0deg); }
-  10% { transform: translateY(-2px) rotate(-4deg); }
-  30% { transform: translateY(-1px) rotate(4deg); }
-  62% { transform: translateY(1px) scaleY(0.9); }        /* crouch */
-  70% { transform: translateY(-8px) rotate(-6deg) scaleY(1.05); } /* hop */
-  78% { transform: translateY(0) scaleY(0.95); }          /* land */
-  84% { transform: translateY(0) scaleY(1); }
-  100% { transform: translateY(0) rotate(0deg); }
+.bar-grow {
+  transform-origin: left;
+  animation: grow 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-@keyframes mascot-spin {
-  0% { transform: rotate(0deg) scale(1); }
-  55% { transform: rotate(200deg) scale(1.18); }
-  100% { transform: rotate(360deg) scale(1); }
+
+@keyframes pulse-reticle {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
 }
-@keyframes mascot-load {
-  0% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-6px) rotate(180deg); }
-  100% { transform: translateY(0) rotate(360deg); }
+.mascot {
+  display: inline-grid;
+  place-items: center;
+  line-height: 0;
 }
-@keyframes mascot-blink {
-  0%, 90%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.1); }
+.mascot--loading {
+  animation: pulse-reticle 1.4s ease-in-out infinite;
+}
+
+/* Focus ring */
+:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stagger, .countup-pop, .bar-grow,
-  .mascot svg, .mascot .eye { animation: none !important; }
+  .stagger,
+  .countup-pop,
+  .bar-grow,
+  .mascot--loading {
+    animation: none !important;
+  }
 }

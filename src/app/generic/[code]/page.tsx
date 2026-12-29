@@ -30,69 +30,80 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
   });
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-6">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-emerald-700 dark:text-slate-400"
-      >
-        ← Search another medicine
-      </Link>
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <div className="border-b border-[#6bff8e]/15 pb-4">
+        <Link
+          href="/"
+          className="font-mono-tech inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[#9bb5a5] transition hover:text-[#6bff8e]"
+        >
+          ← Scan another medicine
+        </Link>
+      </div>
 
       {g.isNti && (
-        <div className="mt-4">
+        <div className="mt-5">
           <NtiCaution molecules={[]} />
         </div>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-6 py-5 dark:border-slate-700">
+      {/* PMBJP Official Specification Sheet */}
+      <section className="reticle-box mt-6 border border-[#6bff8e]/30 bg-[#0a130e] p-5 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0 flex-1">
-            <span className="inline-block rounded-md bg-emerald-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              Official Jan Aushadhi · PMBJP #{g.code}
+            <span className="font-mono-tech inline-block border border-[#6bff8e]/50 bg-[#6bff8e]/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-[#6bff8e]">
+              OFFICIAL JAN AUSHADHI · PMBJP #{g.code}
             </span>
-            <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="font-display mt-3 text-2xl font-extrabold uppercase leading-tight tracking-tight text-[#edf5ef] sm:text-4xl">
               {g.product}
             </h1>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Pack: {g.unit} · Last updated: {updatedDate}
+            <p className="font-mono-tech mt-2 text-xs uppercase tracking-wider text-[#769282]">
+              PACK: {g.unit} · UPDATED: {updatedDate}
             </p>
           </div>
-          <div className="text-right">
-            <div className="text-2xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
-              {inr(perU)}
-              <span className="text-sm font-semibold text-slate-400">/{g.unitLabel}</span>
+
+          <div className="border-t border-[#6bff8e]/15 pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6 sm:text-right">
+            <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#6bff8e]">
+              PMBJP Unit Rate
             </div>
-            <div className="text-xs text-slate-500">MRP {inr(g.mrp)} · {g.unit}</div>
+            <div className="font-mono-tech mt-1 text-3xl font-bold tabular-nums text-[#6bff8e] sm:text-4xl">
+              {inr(perU)}
+              <span className="text-sm font-normal text-[#9bb5a5]">/{g.unitLabel}</span>
+            </div>
+            <div className="font-mono-tech mt-1 text-xs text-[#769282]">
+              MRP {inr(g.mrp)} · {g.unit}
+            </div>
           </div>
         </div>
+      </section>
 
+      <div className="mt-6">
         <MoleculeSection molecule={g.product} cids={g.cids} />
-
-        {g.siblings.length > 0 && (
-          <div className="px-5 py-4">
-            <div className="pb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-              Other Jan Aushadhi packs with the same composition
-            </div>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {g.siblings.map((s) => (
-                <li key={s.code} className="flex items-center justify-between py-2.5 text-sm">
-                  <Link
-                    href={`/generic/${s.code}`}
-                    className="font-semibold text-slate-800 hover:text-emerald-700 hover:underline dark:text-slate-200"
-                  >
-                    {s.product} ({s.unit})
-                  </Link>
-                  <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {inr(s.mrp / (s.unitCount > 0 ? s.unitCount : 1))}/{s.unitLabel}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
 
-      <div className="mt-5">
+      {g.siblings.length > 0 && (
+        <section className="mt-4">
+          <div className="font-mono-tech border-b border-[#6bff8e]/15 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9bb5a5]">
+            Other Jan Aushadhi Packs · Same Composition
+          </div>
+          <ul className="divide-y divide-[#6bff8e]/10 border-b border-[#6bff8e]/15">
+            {g.siblings.map((s) => (
+              <li key={s.code} className="flex items-center justify-between gap-4 py-3 text-sm">
+                <Link
+                  href={`/generic/${s.code}`}
+                  className="font-display font-bold text-[#edf5ef] transition hover:text-[#6bff8e]"
+                >
+                  {s.product} <span className="font-mono-tech text-xs font-normal text-[#769282]">({s.unit})</span>
+                </Link>
+                <span className="font-mono-tech shrink-0 font-bold tabular-nums text-[#6bff8e]">
+                  {inr(s.mrp / (s.unitCount > 0 ? s.unitCount : 1))}/{s.unitLabel}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="mt-6">
         <MedicalDisclaimer />
       </div>
     </main>

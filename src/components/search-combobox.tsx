@@ -17,7 +17,7 @@ type Props = {
 
 export default function SearchCombobox({
   label = "Search medicines by brand or salt name",
-  placeholder = "Try Dolo 650, Pan 40, Telma 40, paracetmol…",
+  placeholder = "Type a brand or salt: Dolo 650, Pan 40, paracetmol…",
   variant = "hero",
   onSelect,
   clearOnSelect = false,
@@ -35,6 +35,7 @@ export default function SearchCombobox({
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -76,15 +77,32 @@ export default function SearchCombobox({
     }, 180);
   }
 
-  // Trigger search when externalQuery is updated programmatically (e.g. example pills)
+  // Trigger search when externalQuery is updated programmatically (e.g. example buttons)
   const prevExtRef = useRef<string | undefined>(externalQuery);
   useEffect(() => {
     if (externalQuery !== undefined && externalQuery !== prevExtRef.current) {
       prevExtRef.current = externalQuery;
-      const t = setTimeout(() => triggerSearch(externalQuery), 0);
+      const t = setTimeout(() => {
+        triggerSearch(externalQuery);
+        inputRef.current?.focus();
+      }, 0);
       return () => clearTimeout(t);
     }
   }, [externalQuery]);
+
+  // Press "/" to focus the hero search bar from anywhere
+  useEffect(() => {
+    if (variant !== "hero") return;
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [variant]);
 
   // Close on outside click
   useEffect(() => {
@@ -146,18 +164,25 @@ export default function SearchCombobox({
       : undefined;
 
   return (
-    <div ref={containerRef} className={`relative w-full ${isHero ? "z-40 max-w-2xl" : "z-30"}`}>
+    <div ref={containerRef} className={`relative w-full ${isHero ? "z-40" : "z-30"}`}>
       <label htmlFor={inputId} className="sr-only">
         {label}
       </label>
       <div
         className={
           isHero
-            ? "flex items-center rounded-2xl border border-white/25 bg-white/95 p-1.5 shadow-2xl shadow-emerald-950/30 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"
-            : "flex items-center rounded-xl border border-slate-300 bg-white p-1 shadow-sm focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900"
+            ? "reticle-box flex items-center border border-[#6bff8e]/35 bg-[#0a120e]/95 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.65)] transition focus-within:border-[#6bff8e]"
+            : "flex items-center border border-[#6bff8e]/25 bg-[#0a120e] p-1 transition focus-within:border-[#6bff8e]"
         }
       >
+        <span
+          aria-hidden="true"
+          className="font-mono-tech hidden pl-3 pr-1 text-xs font-semibold uppercase tracking-widest text-[#6bff8e] sm:inline"
+        >
+          RX//
+        </span>
         <input
+          ref={inputRef}
           id={inputId}
           type="search"
           role="combobox"
@@ -176,18 +201,26 @@ export default function SearchCombobox({
           autoComplete="off"
           className={
             isHero
-              ? "w-full bg-transparent px-4 py-3 text-base font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
-              : "w-full bg-transparent px-3 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
+              ? "w-full min-w-0 bg-transparent px-3 py-3 text-base font-medium text-[#edf5ef] placeholder:text-[#769282] focus:outline-none"
+              : "w-full min-w-0 bg-transparent px-3 py-2.5 text-sm font-medium text-[#edf5ef] placeholder:text-[#769282] focus:outline-none"
           }
         />
+        {!q && isHero && (
+          <kbd
+            aria-hidden="true"
+            className="font-mono-tech mr-2 hidden border border-[#6bff8e]/20 bg-[#121e18] px-2 py-0.5 text-[11px] text-[#769282] sm:inline-block"
+          >
+            /
+          </kbd>
+        )}
         {q && (
           <button
             type="button"
             aria-label="Clear search"
             onClick={() => setQuery("")}
-            className="mr-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            className="font-mono-tech mr-1 px-2 py-1 text-xs text-[#769282] transition hover:text-[#edf5ef]"
           >
-            ✕
+            CLR
           </button>
         )}
         <button
@@ -198,11 +231,11 @@ export default function SearchCombobox({
           }}
           className={
             isHero
-              ? "shrink-0 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-95"
-              : "shrink-0 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 active:scale-95"
+              ? "font-mono-tech shrink-0 bg-[#6bff8e] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad] active:scale-[0.98]"
+              : "font-mono-tech shrink-0 bg-[#6bff8e] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad] active:scale-[0.98]"
           }
         >
-          {onSelect ? "Add" : "Search"}
+          {onSelect ? "Add" : "Scan"}
         </button>
       </div>
 
@@ -211,14 +244,17 @@ export default function SearchCombobox({
           id={listboxId}
           role="listbox"
           aria-label="Medicine search results"
-          className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 text-left shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+          className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-80 overflow-y-auto border border-[#6bff8e]/35 bg-[#0a120e] text-left shadow-[0_24px_64px_rgba(0,0,0,0.85)]"
         >
           {loading && (
-            <li className="px-4 py-3 text-sm text-slate-500">Searching 246,064 medicines…</li>
+            <li className="font-mono-tech px-4 py-3 text-xs uppercase tracking-wider text-[#6bff8e]">
+              Scanning 246,064 Indian brands…
+            </li>
           )}
           {!loading && hits.length === 0 && (
-            <li className="px-4 py-3 text-sm text-slate-500">
-              No matches for &ldquo;{q.trim()}&rdquo;. Try the salt name (e.g. paracetamol, pantoprazole).
+            <li className="px-4 py-3.5 text-sm text-[#9bb5a5]">
+              No matches for &ldquo;{q.trim()}&rdquo;. Try the active salt name (for example:
+              paracetamol, pantoprazole, telmisartan).
             </li>
           )}
           {!loading &&
@@ -236,37 +272,44 @@ export default function SearchCombobox({
                     e.preventDefault();
                     choose(h);
                   }}
-                  className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 transition ${
+                  className={`flex cursor-pointer items-center justify-between gap-3 border-b border-[#6bff8e]/10 px-4 py-3 last:border-b-0 transition ${
                     selected
-                      ? "bg-emerald-50 dark:bg-emerald-950/50"
-                      : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                      ? "bg-[#15281e]"
+                      : "hover:bg-[#111e17]"
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-bold text-slate-900 dark:text-white">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate font-display text-sm font-bold text-[#edf5ef]">
                         {h.label}
                       </span>
                       {h.isNti && (
                         <span
                           title="Narrow therapeutic index medicine"
-                          className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                          className="font-mono-tech shrink-0 border border-[#ffb547]/50 bg-[#ffb547]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#ffb547]"
                         >
                           NTI
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">{h.sub}</p>
+                    <p className="mt-0.5 truncate text-xs text-[#9bb5a5]">{h.sub}</p>
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
-                      isSave
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                        : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                    }`}
-                  >
-                    {h.tag}
-                  </span>
+                  <div className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span
+                      className={`font-mono-tech px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+                        isSave
+                          ? "border border-[#6bff8e]/40 bg-[#6bff8e]/15 text-[#6bff8e]"
+                          : "border border-[#6bff8e]/15 bg-[#121e18] text-[#9bb5a5]"
+                      }`}
+                    >
+                      {h.tag}
+                    </span>
+                    {h.pricePerUnit != null && h.pricePerUnit > 0 && (
+                      <span className="font-mono-tech text-[11px] tabular-nums text-[#ffb547]">
+                        ₹{h.pricePerUnit.toFixed(2)}/{h.unitLabel || "unit"}
+                      </span>
+                    )}
+                  </div>
                 </li>
               );
             })}
