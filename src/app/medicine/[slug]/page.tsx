@@ -246,6 +246,7 @@ export default async function MedicinePage({
                 brandPricePerUnit={med.pricePerUnit}
                 genericPricePerUnit={bestJan.pricePerUnit}
                 unitLabel={med.unitLabel}
+                dosageForm={med.dosageForm}
                 layout="panel"
               />
             </div>

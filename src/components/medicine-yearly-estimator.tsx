@@ -7,11 +7,14 @@ import ShareSavingsCard from "@/components/share-savings-card";
 import { calculateYearlySavings, clampUnitsPerDay, formatInrWhole } from "@/lib/savings";
 import { playSfx } from "@/lib/sound";
 import { useDose } from "@/components/dose-context";
+import { computePillStacks } from "@/lib/pill-stack-scale";
 
 type Props = {
   brandPricePerUnit: number;
   genericPricePerUnit: number;
   unitLabel: string;
+  /** Dosage form of the medicine; capsules get capsule-shaped pills in the 3D stacks. */
+  dosageForm?: string;
   /** "panel" stacks the 3D pill stacks under the numbers, for a narrow side column. */
   layout?: "wide" | "panel";
 };
@@ -22,6 +25,7 @@ export default function MedicineYearlyEstimator({
   brandPricePerUnit,
   genericPricePerUnit,
   unitLabel,
+  dosageForm = "tablet",
   layout = "wide",
 }: Props) {
   const [localUnitsPerDay, setLocalUnitsPerDay] = useState<number>(1);
@@ -41,6 +45,7 @@ export default function MedicineYearlyEstimator({
   }
 
   const inr2 = (n: number) => "₹" + n.toFixed(2);
+  const stackScale = computePillStacks(stats.yearlyBrand, stats.yearlyGeneric, unitsPerDay);
   const panel = layout === "panel";
 
   return (
@@ -137,14 +142,21 @@ export default function MedicineYearlyEstimator({
 
         <div className={panel ? "min-w-0" : "md:col-span-6"}>
           <PillStacks3D
-            brandValue={brandPricePerUnit}
-            genericValue={genericPricePerUnit}
-            brandLabel={"BRAND " + inr2(brandPricePerUnit)}
-            genericLabel={"PMBJP " + inr2(genericPricePerUnit)}
+            brandValue={stats.yearlyBrand}
+            genericValue={stats.yearlyGeneric}
+            unitsPerDay={unitsPerDay}
+            dosageForm={dosageForm}
+            brandLabel={"BRAND " + formatInrWhole(stats.yearlyBrand) + "/yr"}
+            genericLabel={"PMBJP " + formatInrWhole(stats.yearlyGeneric) + "/yr"}
           />
-          <div className="font-mono-tech mt-2 flex items-center justify-between text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-            <span>3D Pill Stacks · Relative cost</span>
-            <span>Drag to orbit</span>
+          <div className="font-mono-tech mt-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <span data-testid="pill-stack-caption">
+              {stackScale.capped
+                ? "1 pill ≈ " + formatInrWhole(stackScale.rupeesPerPill) + "/yr · "
+                : "Yearly cost · "}
+              {inr2(brandPricePerUnit) + " vs " + inr2(genericPricePerUnit) + "/" + unitLabel}
+            </span>
+            <span className="shrink-0 whitespace-nowrap">Drag to orbit</span>
           </div>
         </div>
       </div>
