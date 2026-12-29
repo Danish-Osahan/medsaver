@@ -1,0 +1,437 @@
+<title>MedSaver — Stop overpaying for medicine</title>
+
+<style>
+  :root {
+    --ink: #0F1B2D;
+    --ground: #F6F8FA;
+    --surface: #FFFFFF;
+    --surface-2: #FBFCFD;
+    --line: #E4E9F0;
+    --muted: #5B6B7F;
+    --muted-2: #8A98A8;
+    --brand: #0E9F6E;
+    --brand-ink: #0A7A54;
+    --brand-wash: #E7F6EF;
+    --amber: #E0703A;
+    --amber-wash: #FBEDE4;
+    --shadow: 0 1px 2px rgba(15,27,45,.04), 0 8px 24px rgba(15,27,45,.06);
+    --shadow-lg: 0 2px 4px rgba(15,27,45,.05), 0 24px 48px rgba(15,27,45,.10);
+    --r: 16px;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #EAF0F6; --ground: #0B1119; --surface: #121A24; --surface-2: #0F161F; --line: #22303F;
+      --muted: #9DACBD; --muted-2: #6B7C8E; --brand: #34D399; --brand-ink: #6EE7B7; --brand-wash: #0E2A20;
+      --amber: #F0925E; --amber-wash: #2B1D13;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+      --shadow-lg: 0 2px 4px rgba(0,0,0,.35), 0 24px 48px rgba(0,0,0,.5);
+    }
+  }
+  :root[data-theme="light"] {
+    --ink:#0F1B2D; --ground:#F6F8FA; --surface:#FFFFFF; --surface-2:#FBFCFD; --line:#E4E9F0;
+    --muted:#5B6B7F; --muted-2:#8A98A8; --brand:#0E9F6E; --brand-ink:#0A7A54; --brand-wash:#E7F6EF;
+    --amber:#E0703A; --amber-wash:#FBEDE4;
+    --shadow:0 1px 2px rgba(15,27,45,.04),0 8px 24px rgba(15,27,45,.06);
+    --shadow-lg:0 2px 4px rgba(15,27,45,.05),0 24px 48px rgba(15,27,45,.10);
+  }
+  :root[data-theme="dark"] {
+    --ink:#EAF0F6; --ground:#0B1119; --surface:#121A24; --surface-2:#0F161F; --line:#22303F;
+    --muted:#9DACBD; --muted-2:#6B7C8E; --brand:#34D399; --brand-ink:#6EE7B7; --brand-wash:#0E2A20;
+    --amber:#F0925E; --amber-wash:#2B1D13;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+    --shadow-lg:0 2px 4px rgba(0,0,0,.35),0 24px 48px rgba(0,0,0,.5);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: var(--sans); background: var(--ground); color: var(--ink);
+    -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; line-height: 1.5;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    max-width: 760px; margin: 0 auto; padding: 20px;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; }
+  .logo .pill {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--brand); color: #fff; box-shadow: 0 4px 10px rgba(14,159,110,.35);
+  }
+  .logo .pill svg { width:17px; height:17px; }
+  .theme-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+    border-radius: 999px; padding: 7px 14px; font-size: .8rem; cursor: pointer; font-family: inherit; font-weight:600;
+  }
+  .theme-btn:hover { color: var(--ink); }
+
+  /* HERO — committed dark shader panel, light text (same in both themes) */
+  .hero-panel {
+    position: relative; overflow: hidden; border-radius: 24px; margin: 8px 20px 0;
+    max-width: 760px; margin-left: auto; margin-right: auto;
+    padding: 52px 28px 40px; text-align: center; isolation: isolate;
+    box-shadow: var(--shadow-lg);
+  }
+  #shader { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; display:block; }
+  .hero-panel::after { /* legibility scrim */
+    content:""; position:absolute; inset:0; z-index:-1;
+    background: radial-gradient(120% 100% at 50% 0%, rgba(6,14,20,.15), rgba(6,14,20,.55));
+  }
+  .hero-panel * { position: relative; }
+  .eyebrow {
+    display: inline-flex; align-items:center; gap:7px;
+    font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: #C9F2E1; background: rgba(255,255,255,.12); backdrop-filter: blur(6px);
+    padding: 6px 12px; border-radius: 999px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,.15);
+  }
+  .eyebrow .dot { width:6px; height:6px; border-radius:50%; background: #4AD6A0; box-shadow:0 0 8px #4AD6A0; }
+  h1 {
+    font-size: clamp(2.1rem, 6vw, 3.15rem); line-height: 1.04; letter-spacing: -.035em;
+    margin: 0 0 14px; font-weight: 820; text-wrap: balance; color: #fff;
+  }
+  h1 .accent { color: #5FE3AC; }
+  .sub { color: rgba(255,255,255,.82); font-size: 1.06rem; max-width: 460px; margin: 0 auto 30px; text-wrap: balance; }
+
+  .search {
+    display: flex; align-items: center; gap: 10px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 999px; padding: 8px 8px 8px 20px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.28); max-width: 520px; margin: 0 auto;
+    transition: box-shadow .15s;
+  }
+  .search:focus-within { box-shadow: 0 12px 32px rgba(0,0,0,.28), 0 0 0 3px rgba(14,159,110,.45); }
+  .search svg.sicon { width: 20px; height: 20px; color: var(--muted-2); flex-shrink:0; }
+  .search input {
+    flex: 1; border: none; background: none; outline: none; font-family: inherit;
+    font-size: 1.02rem; color: var(--ink); min-width: 0;
+  }
+  .search input::placeholder { color: var(--muted-2); }
+  .search button {
+    border: none; background: var(--brand); color: #fff; font-family: inherit; font-weight: 700;
+    padding: 12px 22px; border-radius: 999px; cursor: pointer; font-size: .95rem; flex-shrink:0;
+    transition: transform .12s, background .15s;
+  }
+  .search button:hover { background: var(--brand-ink); }
+  .search button:active { transform: scale(.97); }
+
+  .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .chip {
+    border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); color: #EAF6F1;
+    border-radius: 999px; padding: 7px 14px; font-size: .84rem; cursor: pointer; font-family: inherit; font-weight:600;
+    transition: all .12s; backdrop-filter: blur(6px);
+  }
+  .chip:hover { background: rgba(255,255,255,.2); }
+
+  .result { margin: 26px 0 20px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+
+  .searched {
+    padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .searched .name { font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; }
+  .searched .molecule { color: var(--muted); font-size: .9rem; margin-top: 3px; }
+  .searched .molecule b { color: var(--ink); font-weight:700; }
+  .badge-branded {
+    font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing:.05em;
+    color: var(--amber); background: var(--amber-wash); padding: 5px 10px; border-radius: 8px; white-space:nowrap;
+  }
+  .searched .price { text-align: right; }
+  .searched .price .amt { font-size: 1.6rem; font-weight: 820; letter-spacing:-.02em; }
+  .searched .price .unit { color: var(--muted); font-size: .78rem; }
+
+  .savings {
+    padding: 26px 24px; background: linear-gradient(180deg, var(--brand-wash), transparent);
+    text-align: center; border-bottom: 1px solid var(--line);
+  }
+  .savings .label { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing:.08em; color: var(--brand-ink); }
+  .savings .big { font-size: clamp(2.4rem,9vw,3.4rem); font-weight: 850; letter-spacing:-.04em; color: var(--brand); line-height:1.05; margin: 6px 0 2px; }
+  .savings .note { color: var(--muted); font-size: .9rem; }
+  .savings .note b { color: var(--ink); }
+
+  .alts { padding: 8px 12px 14px; }
+  .alts-head { padding: 14px 12px 8px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing:.06em; color: var(--muted); }
+  .alt {
+    display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center;
+    padding: 14px 12px; border-radius: 12px; transition: background .12s;
+    animation: fadeup .5s cubic-bezier(.2,.7,.3,1) both;
+    transition: background .15s, transform .15s;
+  }
+  @keyframes fadeup { from { opacity:0; transform: translateY(12px);} to {opacity:1; transform:none;} }
+  .alt:hover { background: var(--surface-2); transform: translateX(4px); }
+  .alt + .alt { border-top: 1px solid var(--line); }
+  .alt .top { display:flex; align-items:center; gap:9px; grid-column:1; }
+  .alt .aname { font-weight: 700; font-size: 1rem; }
+  .alt .tag { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing:.04em; padding: 3px 8px; border-radius: 6px; }
+  .tag.generic { color: var(--brand-ink); background: var(--brand-wash); }
+  .tag.jan { color: #fff; background: var(--brand); }
+  .alt .amaker { color: var(--muted); font-size: .84rem; grid-column:1; }
+  .alt .aprice { grid-column:2; grid-row: 1 / span 2; text-align:right; }
+  .alt .aprice .p { font-size: 1.25rem; font-weight: 800; letter-spacing:-.02em; }
+  .alt .aprice .save { font-size: .8rem; font-weight: 700; color: var(--brand); }
+
+  .bars { padding: 6px 24px 24px; }
+  .bars-head { font-size: .8rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin: 8px 0 16px; }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 58px; gap: 12px; align-items:center; margin-bottom: 12px; }
+  .bar-row .bl { font-size: .86rem; font-weight:600; color: var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-track { height: 22px; background: var(--surface-2); border:1px solid var(--line); border-radius: 6px; overflow:hidden; }
+  .bar-fill { height: 100%; border-radius: 0 5px 5px 0; transform-origin:left; animation: grow .8s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes grow { from { transform: scaleX(0);} to {transform: scaleX(1);} }
+  .bar-fill.branded { background: var(--amber); }
+  .bar-fill.gen { background: var(--brand); }
+  .bar-row .bv { font-size:.88rem; font-weight:700; text-align:right; }
+
+  .trust {
+    display: flex; align-items:center; justify-content:center; gap: 8px; flex-wrap:wrap;
+    color: var(--muted); font-size: .82rem; margin: 22px 0 6px; text-align:center;
+  }
+  .trust svg { width:15px; height:15px; color: var(--brand); }
+  .trust .sep { color: var(--line); }
+
+  .cta {
+    margin: 30px 0 10px; background: var(--ink); color: var(--ground); border-radius: var(--r);
+    padding: 26px; display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap;
+  }
+  .cta h3 { margin:0 0 5px; font-size: 1.15rem; font-weight:800; letter-spacing:-.02em; }
+  .cta p { margin:0; opacity:.7; font-size:.9rem; max-width: 380px; }
+  .cta button {
+    border:none; background: var(--brand); color:#fff; font-family:inherit; font-weight:700;
+    padding: 13px 22px; border-radius: 10px; cursor:pointer; font-size:.95rem; white-space:nowrap;
+  }
+  .cta button:hover { background: var(--brand-ink); }
+
+  footer { text-align:center; color: var(--muted-2); font-size:.78rem; padding: 30px 0 40px; }
+
+  @media (max-width: 560px) {
+    .searched { flex-direction: column; align-items: flex-start; }
+    .searched .price { text-align: left; }
+    .bar-row { grid-template-columns: 96px 1fr 50px; gap:8px; }
+    .cta { flex-direction: column; align-items: flex-start; }
+  }
+  /* hero entrance choreography (anime.js timeline pattern) */
+  @keyframes heroIn { from { opacity:0; transform: translateY(22px); filter: blur(4px);} to { opacity:1; transform:none; filter:none;} }
+  .hero-panel .eyebrow { animation: heroIn .7s cubic-bezier(.2,.7,.3,1) both; animation-delay: .05s; }
+  .hero-panel h1      { animation: heroIn .8s cubic-bezier(.2,.7,.3,1) both; animation-delay: .15s; }
+  .hero-panel .sub    { animation: heroIn .8s cubic-bezier(.2,.7,.3,1) both; animation-delay: .28s; }
+  .hero-panel .search { animation: heroIn .8s cubic-bezier(.2,.7,.3,1) both; animation-delay: .40s; }
+  .hero-panel .chips  { animation: heroIn .8s cubic-bezier(.2,.7,.3,1) both; animation-delay: .52s; }
+  .eyebrow .dot { animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 6px #4AD6A0; opacity:.9;} 50% { box-shadow:0 0 14px #4AD6A0; opacity:1;} }
+
+  /* result card block reveal */
+  .searched { animation: fadeup .5s cubic-bezier(.2,.7,.3,1) both; }
+  .savings  { animation: fadeup .5s cubic-bezier(.2,.7,.3,1) both; animation-delay: .08s; }
+  .big.pop  { animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { 0% { transform: scale(1);} 40% { transform: scale(1.09);} 100% { transform: scale(1);} }
+
+  @media (prefers-reduced-motion: reduce) {
+    .alt, .bar-fill, .searched, .savings,
+    .hero-panel .eyebrow, .hero-panel h1, .hero-panel .sub, .hero-panel .search, .hero-panel .chips,
+    .eyebrow .dot, .big.pop { animation: none !important; }
+    .search, .search button, .chip, .theme-btn { transition: none !important; }
+  }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+</style>
+
+<nav>
+  <div class="logo">
+    <span class="pill">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <path d="M4.5 12.5l8-8a4 4 0 015.5 5.5l-8 8a4 4 0 01-5.5-5.5z"/><path d="M8.5 8.5l7 7"/>
+      </svg>
+    </span>
+    MedSaver
+  </div>
+  <button class="theme-btn" id="themeBtn">◐ Theme</button>
+</nav>
+
+<section class="hero-panel">
+  <canvas id="shader"></canvas>
+  <span class="eyebrow"><span class="dot"></span> Official NPPA price data</span>
+  <h1>Stop overpaying for<br><span class="accent">the same medicine.</span></h1>
+  <p class="sub">Search any branded drug. See the government price cap, the identical generic, and exactly how much you save.</p>
+  <div class="search">
+    <svg class="sicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
+    </svg>
+    <input id="q" placeholder="e.g. Dolo 650, Augmentin, Pan 40…" autocomplete="off" />
+    <button id="go">Search</button>
+  </div>
+  <div class="chips" id="chips"></div>
+</section>
+
+<div class="wrap">
+  <section class="result" id="result"></section>
+
+  <div class="trust">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+    Prices from NPPA ceiling data, Govt. of India
+    <span class="sep">•</span> Jan Aushadhi generics
+    <span class="sep">•</span> Not medical advice
+  </div>
+
+  <div class="cta">
+    <div>
+      <h3>Get alerted when prices drop</h3>
+      <p>Track a medicine and we'll email you when a cheaper generic or a new ceiling price appears.</p>
+    </div>
+    <button>Track a medicine →</button>
+  </div>
+
+  <footer>MedSaver · concept mockup · data shape based on NPPA &amp; Jan Aushadhi open datasets</footer>
+</div>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- WebGL mesh-gradient shader hero (paper-shaders vibe, no deps) ---------- */
+  (function shader() {
+    const cv = document.getElementById('shader');
+    const gl = cv.getContext('webgl');
+    if (!gl) { cv.style.background = 'linear-gradient(135deg,#08222E,#0A6B4E)'; return; }
+    const vs = `attribute vec2 p; void main(){ gl_Position = vec4(p,0.0,1.0); }`;
+    const fs = `
+      precision highp float;
+      uniform float u_time; uniform vec2 u_res;
+      vec3 c1 = vec3(0.024,0.117,0.164);  // deep slate
+      vec3 c2 = vec3(0.031,0.360,0.290);  // teal
+      vec3 c3 = vec3(0.043,0.560,0.415);  // brand emerald
+      vec3 c4 = vec3(0.086,0.180,0.250);  // slate-teal
+      void main(){
+        vec2 uv = gl_FragCoord.xy / u_res.xy;
+        vec2 p = uv; p.x *= u_res.x/u_res.y;
+        float t = u_time * 0.06;
+        float n1 = sin(p.x*3.0 + t) * cos(p.y*2.5 - t*1.3);
+        float n2 = sin(p.x*1.7 - t*0.7 + p.y*2.2 + n1);
+        float m = 0.5 + 0.5*sin(p.x*3.2 + n1*1.4 + t);
+        float k = 0.5 + 0.5*cos(p.y*2.8 + n2*1.5 - t*0.8);
+        vec3 col = mix(c1, c2, m);
+        col = mix(col, c4, k*0.55);
+        col = mix(col, c3, smoothstep(0.55,1.0, m*k));
+        // subtle grain-free vignette
+        col *= 0.85 + 0.15*(1.0 - length(uv-0.5));
+        gl_FragColor = vec4(col, 1.0);
+      }`;
+    function sh(t, s){ const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog,'p'); gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    const uT = gl.getUniformLocation(prog,'u_time'), uR = gl.getUniformLocation(prog,'u_res');
+    function size(){
+      const dpr = Math.min(devicePixelRatio||1, 2);
+      cv.width = cv.clientWidth*dpr; cv.height = cv.clientHeight*dpr;
+      gl.viewport(0,0,cv.width,cv.height); gl.uniform2f(uR, cv.width, cv.height);
+    }
+    addEventListener('resize', size); size();
+    function frame(ms){ gl.uniform1f(uT, ms*0.001); gl.drawArrays(gl.TRIANGLES,0,3); if(!reduce) requestAnimationFrame(frame); }
+    if (reduce) { gl.uniform1f(uT, 12.0); gl.drawArrays(gl.TRIANGLES,0,3); }
+    else requestAnimationFrame(frame);
+  })();
+
+  /* ---------- theme ---------- */
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const dark = root.getAttribute('data-theme') === 'dark'
+      || (!root.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+  });
+
+  /* ---------- data (real NPPA/JanAushadhi record shape) ---------- */
+  const DB = {
+    "dolo 650": { brand:"Dolo 650", molecule:"Paracetamol 650 mg", maker:"Micro Labs", brandPrice:30.90, unit:"per strip of 15",
+      alts:[ {name:"Paracetamol 650",maker:"PMBJP generic",price:8.05,tag:"jan"},
+             {name:"Calpol 650",maker:"GSK",price:25.20,tag:"generic"},
+             {name:"Pacimol 650",maker:"Ipca",price:18.40,tag:"generic"} ] },
+    "pan 40": { brand:"Pan 40", molecule:"Pantoprazole 40 mg", maker:"Alkem", brandPrice:138.00, unit:"per strip of 15",
+      alts:[ {name:"Pantoprazole 40",maker:"PMBJP generic",price:27.50,tag:"jan"},
+             {name:"Pantop 40",maker:"Aristo",price:121.00,tag:"generic"},
+             {name:"Pantocid 40",maker:"Sun Pharma",price:132.00,tag:"generic"} ] },
+    "augmentin": { brand:"Augmentin 625 Duo", molecule:"Amoxicillin 500mg + Clavulanic acid 125mg", maker:"GSK", brandPrice:202.15, unit:"per strip of 10",
+      alts:[ {name:"Amoxi-Clav 625",maker:"PMBJP generic",price:41.00,tag:"jan"},
+             {name:"Clavam 625",maker:"Alkem",price:178.00,tag:"generic"},
+             {name:"Moxikind-CV 625",maker:"Mankind",price:155.50,tag:"generic"} ] }
+  };
+  const inr = n => "₹" + n.toFixed(2);
+  const result = document.getElementById('result');
+
+  /* count-up (anime.js object-tween pattern, easeOutExpo) */
+  function countUp(el, to) {
+    if (reduce) { el.textContent = inr(to); return; }
+    const dur = 900, t0 = performance.now();
+    function step(now){
+      const p = Math.min((now - t0)/dur, 1);
+      const e = 1 - Math.pow(2, -10*p);      // easeOutExpo
+      el.textContent = inr(to * e);
+      if (p < 1) requestAnimationFrame(step);
+      else { el.classList.add('pop'); el.addEventListener('animationend', ()=>el.classList.remove('pop'), {once:true}); }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function render(key) {
+    const d = DB[key];
+    if (!d) {
+      result.innerHTML = `<div class="card" style="padding:26px;text-align:center;color:var(--muted)">
+        No match in this demo. Try <b style="color:var(--ink)">Dolo 650</b>, <b style="color:var(--ink)">Pan 40</b>, or <b style="color:var(--ink)">Augmentin</b>.</div>`;
+      return;
+    }
+    const cheapest = d.alts.reduce((a,b)=> b.price<a.price?b:a);
+    const save = d.brandPrice - cheapest.price;
+    const savePct = Math.round(save/d.brandPrice*100);
+    const maxP = Math.max(d.brandPrice, ...d.alts.map(a=>a.price));
+    const rows = [{name:d.brand,price:d.brandPrice,branded:true}, ...d.alts.map(a=>({name:a.name,price:a.price,branded:false}))];
+
+    result.innerHTML = `
+      <div class="card">
+        <div class="searched">
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span class="name">${d.brand}</span><span class="badge-branded">Branded</span>
+            </div>
+            <div class="molecule">Molecule: <b>${d.molecule}</b> · ${d.maker}</div>
+          </div>
+          <div class="price"><div class="amt">${inr(d.brandPrice)}</div><div class="unit">${d.unit}</div></div>
+        </div>
+        <div class="savings">
+          <div class="label">You could save</div>
+          <div class="big" id="bigSave">₹0.00</div>
+          <div class="note"><b>${savePct}% cheaper</b> with the same molecule · ${cheapest.name}</div>
+        </div>
+        <div class="alts">
+          <div class="alts-head">Same molecule, less money</div>
+          ${d.alts.map((a,i)=>`
+            <div class="alt" style="animation-delay:${i*80}ms">
+              <div class="top"><span class="aname">${a.name}</span>
+                <span class="tag ${a.tag}">${a.tag==='jan'?'Jan Aushadhi':'Generic'}</span></div>
+              <div class="amaker">${a.maker}</div>
+              <div class="aprice"><div class="p">${inr(a.price)}</div><div class="save">save ${inr(d.brandPrice-a.price)}</div></div>
+            </div>`).join('')}
+        </div>
+        <div class="bars">
+          <div class="bars-head">Price comparison</div>
+          ${rows.map((r,i)=>`
+            <div class="bar-row">
+              <div class="bl">${r.name}</div>
+              <div class="bar-track"><div class="bar-fill ${r.branded?'branded':'gen'}" style="width:${Math.max(6,r.price/maxP*100)}%;animation-delay:${i*70}ms"></div></div>
+              <div class="bv">${inr(r.price)}</div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+    countUp(document.getElementById('bigSave'), save);
+  }
+
+  const chips = document.getElementById('chips');
+  ["Dolo 650","Pan 40","Augmentin"].forEach(c=>{
+    const b=document.createElement('button'); b.className='chip'; b.textContent=c;
+    b.onclick=()=>{ document.getElementById('q').value=c; render(c.toLowerCase()); };
+    chips.appendChild(b);
+  });
+  document.getElementById('go').onclick=()=>render(document.getElementById('q').value.trim().toLowerCase());
+  document.getElementById('q').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('go').click(); });
+  render("dolo 650");
+</script>

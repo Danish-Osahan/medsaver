@@ -24,3 +24,63 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* --- motion (anime.js-style stagger + count-up pop) --- */
+@keyframes fadeup {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.stagger { animation: fadeup 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.09); }
+  100% { transform: scale(1); }
+}
+.countup-pop { animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+@keyframes grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.bar-grow { transform-origin: left; animation: grow 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+
+/* --- mascot "Pilly" — header + loaders --- */
+.mascot { display: inline-grid; place-items: center; line-height: 0; }
+.mascot svg { transform-origin: center; will-change: transform; animation: mascot-idle 6s ease-in-out infinite; }
+.mascot .eye { transform-box: fill-box; transform-origin: center; animation: mascot-blink 4.5s infinite; }
+.mascot-link:hover .mascot svg { animation: mascot-spin 0.7s cubic-bezier(0.3, 1.4, 0.4, 1); }
+
+/* busy loader variant — bouncy spin */
+.mascot--loading svg { animation: mascot-load 1s cubic-bezier(0.5, 0, 0.5, 1) infinite; }
+
+/* idle: gentle sway, then an occasional hop */
+@keyframes mascot-idle {
+  0%, 55% { transform: translateY(0) rotate(0deg); }
+  10% { transform: translateY(-2px) rotate(-4deg); }
+  30% { transform: translateY(-1px) rotate(4deg); }
+  62% { transform: translateY(1px) scaleY(0.9); }        /* crouch */
+  70% { transform: translateY(-8px) rotate(-6deg) scaleY(1.05); } /* hop */
+  78% { transform: translateY(0) scaleY(0.95); }          /* land */
+  84% { transform: translateY(0) scaleY(1); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes mascot-spin {
+  0% { transform: rotate(0deg) scale(1); }
+  55% { transform: rotate(200deg) scale(1.18); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes mascot-load {
+  0% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(180deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+@keyframes mascot-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger, .countup-pop, .bar-grow,
+  .mascot svg, .mascot .eye { animation: none !important; }
+}

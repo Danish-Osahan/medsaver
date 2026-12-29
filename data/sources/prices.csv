@@ -1,0 +1,29 @@
+slug,molecule,pubchem_names,pmbjp_code,brand,maker,price,unit,unit_count,kind,reference
+paracetamol-650,Paracetamol 650 mg,acetaminophen,511,Dolo 650,Micro Labs,30.90,15's,15,branded,true
+paracetamol-650,Paracetamol 650 mg,acetaminophen,511,Calpol 650,GSK,25.20,15's,15,generic,false
+paracetamol-650,Paracetamol 650 mg,acetaminophen,511,Pacimol 650,Ipca,18.40,15's,15,generic,false
+paracetamol-650,Paracetamol 650 mg,acetaminophen,511,Paracetamol 650,PMBJP (Jan Aushadhi),8.05,15's,15,jan,false
+pantoprazole-40,Pantoprazole 40 mg,pantoprazole,212,Pan 40,Alkem,138.00,15's,15,branded,true
+pantoprazole-40,Pantoprazole 40 mg,pantoprazole,212,Pantocid 40,Sun Pharma,132.00,15's,15,generic,false
+pantoprazole-40,Pantoprazole 40 mg,pantoprazole,212,Pantop 40,Aristo,121.00,15's,15,generic,false
+pantoprazole-40,Pantoprazole 40 mg,pantoprazole,212,Pantoprazole 40,PMBJP (Jan Aushadhi),27.50,15's,15,jan,false
+amoxicillin-clavulanate-625,Amoxicillin 500 mg + Clavulanic acid 125 mg,amoxicillin;clavulanic acid,,Augmentin 625 Duo,GSK,202.15,10's,10,branded,true
+amoxicillin-clavulanate-625,Amoxicillin 500 mg + Clavulanic acid 125 mg,amoxicillin;clavulanic acid,,Clavam 625,Alkem,178.00,10's,10,generic,false
+amoxicillin-clavulanate-625,Amoxicillin 500 mg + Clavulanic acid 125 mg,amoxicillin;clavulanic acid,,Moxikind-CV 625,Mankind,155.50,10's,10,generic,false
+amoxicillin-clavulanate-625,Amoxicillin 500 mg + Clavulanic acid 125 mg,amoxicillin;clavulanic acid,,Amoxycillin + Clavulanic 625,PMBJP (Jan Aushadhi),41.00,10's,10,jan,false
+cetirizine-10,Cetirizine 10 mg,cetirizine,,Cetzine 10,Dr. Reddy's,39.50,10's,10,branded,true
+cetirizine-10,Cetirizine 10 mg,cetirizine,,Alerid 10,Cipla,33.00,10's,10,generic,false
+cetirizine-10,Cetirizine 10 mg,cetirizine,,Okacet 10,Cipla,28.60,10's,10,generic,false
+cetirizine-10,Cetirizine 10 mg,cetirizine,,Cetirizine 10,PMBJP (Jan Aushadhi),4.50,10's,10,jan,false
+azithromycin-500,Azithromycin 500 mg,azithromycin,72,Azithral 500,Alembic,84.00,3's,3,branded,true
+azithromycin-500,Azithromycin 500 mg,azithromycin,72,Azee 500,Cipla,78.50,3's,3,generic,false
+azithromycin-500,Azithromycin 500 mg,azithromycin,72,Zithrox 500,Mankind,66.00,3's,3,generic,false
+azithromycin-500,Azithromycin 500 mg,azithromycin,72,Azithromycin 500,PMBJP (Jan Aushadhi),33.00,3's,3,jan,false
+metformin-500,Metformin 500 mg,metformin,372,Glycomet 500,USV,24.50,10's,10,branded,true
+metformin-500,Metformin 500 mg,metformin,372,Okamet 500,Cipla,15.50,10's,10,generic,false
+metformin-500,Metformin 500 mg,metformin,372,Metsmall 500,Micro Labs,18.00,10's,10,generic,false
+metformin-500,Metformin 500 mg,metformin,372,Metformin 500,PMBJP (Jan Aushadhi),3.20,10's,10,jan,false
+amlodipine-5,Amlodipine 5 mg,amlodipine,264,Amlopres 5,Cipla,42.00,15's,15,branded,true
+amlodipine-5,Amlodipine 5 mg,amlodipine,264,Amlodac 5,Zydus,35.00,15's,15,generic,false
+amlodipine-5,Amlodipine 5 mg,amlodipine,264,Amlokind 5,Mankind,28.50,15's,15,generic,false
+amlodipine-5,Amlodipine 5 mg,amlodipine,264,Amlodipine 5,PMBJP (Jan Aushadhi),5.50,15's,15,jan,false
