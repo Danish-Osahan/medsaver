@@ -11,6 +11,8 @@ type Props = {
   brandPricePerUnit: number;
   genericPricePerUnit: number;
   unitLabel: string;
+  /** "panel" stacks the 3D pill stacks under the numbers, for a narrow side column. */
+  layout?: "wide" | "panel";
 };
 
 const PRESETS = [0.5, 1, 2, 3];
@@ -19,6 +21,7 @@ export default function MedicineYearlyEstimator({
   brandPricePerUnit,
   genericPricePerUnit,
   unitLabel,
+  layout = "wide",
 }: Props) {
   const [unitsPerDay, setUnitsPerDay] = useState<number>(1);
   const stats = calculateYearlySavings({
@@ -34,17 +37,26 @@ export default function MedicineYearlyEstimator({
   }
 
   const inr2 = (n: number) => "₹" + n.toFixed(2);
+  const panel = layout === "panel";
 
   return (
-    <section className="mt-6 space-y-4">
-      <div className="reticle-box grid grid-cols-1 gap-6 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-6 md:grid-cols-12 md:items-center">
-        <div className="md:col-span-6">
-          <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
-            Estimated Yearly Savings · Relative Cost Scale
-          </div>
+    <section className="space-y-4" aria-labelledby="yearly-savings-heading">
+      <div
+        className={
+          "grid grid-cols-1 gap-6 border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 " +
+          (panel ? "md:grid-cols-2 lg:grid-cols-1 lg:gap-5" : "md:grid-cols-12 md:items-center")
+        }
+      >
+        <div className={panel ? "min-w-0" : "md:col-span-6"}>
+          <h2
+            id="yearly-savings-heading"
+            className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]"
+          >
+            Estimated yearly savings
+          </h2>
 
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono-tech text-4xl font-bold tabular-nums tracking-tight text-[var(--phosphor)] sm:text-5xl">
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="font-mono-tech text-4xl font-bold tabular-nums tracking-tight text-[var(--phosphor)] sm:text-[2.75rem]">
               <CountUp value={Math.round(stats.yearlySaved)} prefix="₹" decimals={0} />
             </span>
             <span className="font-mono-tech text-xs uppercase tracking-wider text-[var(--ink-secondary)]">
@@ -52,20 +64,23 @@ export default function MedicineYearlyEstimator({
             </span>
           </div>
 
-          <div className="font-mono-tech mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-secondary)]">
-            <span>
-              Brand: <strong className="text-[var(--thermal)]">{formatInrWhole(stats.yearlyBrand)}/yr</strong>
-            </span>
-            <span>
-              PMBJP: <strong className="text-[var(--phosphor)]">{formatInrWhole(stats.yearlyGeneric)}/yr</strong>
-            </span>
-            <span>
-              Monthly: <strong className="text-[var(--ink-primary)]">{formatInrWhole(stats.monthlySaved)}/mo</strong>
-            </span>
-          </div>
+          <dl className="font-mono-tech mt-4 grid grid-cols-3 gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs">
+            <div>
+              <dt className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Brand / yr</dt>
+              <dd className="mt-0.5 font-bold tabular-nums text-[var(--thermal)]">{formatInrWhole(stats.yearlyBrand)}</dd>
+            </div>
+            <div>
+              <dt className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Jan Aushadhi / yr</dt>
+              <dd className="mt-0.5 font-bold tabular-nums text-[var(--phosphor)]">{formatInrWhole(stats.yearlyGeneric)}</dd>
+            </div>
+            <div>
+              <dt className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Saved / mo</dt>
+              <dd className="mt-0.5 font-bold tabular-nums text-[var(--ink-primary)]">{formatInrWhole(stats.monthlySaved)}</dd>
+            </div>
+          </dl>
 
           {/* Dose per day controls */}
-          <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
+          <div className="mt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
                 Typical dose ({unitLabel}s / day)
@@ -75,7 +90,7 @@ export default function MedicineYearlyEstimator({
                   type="button"
                   aria-label="Decrease daily dose"
                   onClick={() => setDose(unitsPerDay - 0.5)}
-                  className="font-mono-tech h-7 w-7 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]"
+                  className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]"
                 >
                   −
                 </button>
@@ -86,22 +101,23 @@ export default function MedicineYearlyEstimator({
                   type="button"
                   aria-label="Increase daily dose"
                   onClick={() => setDose(unitsPerDay + 0.5)}
-                  className="font-mono-tech h-7 w-7 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]"
+                  className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]"
                 >
                   +
                 </button>
               </div>
             </div>
 
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className="mt-2.5 grid grid-cols-4 gap-1.5">
               {PRESETS.map((p) => {
                 const active = Math.abs(unitsPerDay - p) < 0.01;
                 return (
                   <button
                     key={p}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setDose(p)}
-                    className={"font-mono-tech border px-2.5 py-1 text-[11px] font-semibold transition " + (active ? "border-[var(--phosphor)] bg-[var(--phosphor)] text-[var(--phosphor-ink)]" : "border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]")}
+                    className={"font-mono-tech border px-1 py-1.5 text-center text-[11px] font-semibold transition " + (active ? "border-[var(--phosphor)] bg-[var(--phosphor)] text-[var(--phosphor-ink)]" : "border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]")}
                   >
                     {p} {unitLabel}{p > 1 ? "s" : ""}/day
                   </button>
@@ -110,20 +126,20 @@ export default function MedicineYearlyEstimator({
             </div>
           </div>
 
-          <p className="mt-3 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+          <p className="mt-4 text-[11px] leading-relaxed text-[var(--ink-muted)]">
             Estimate only: calculated at {unitsPerDay} {unitLabel}(s)/day × 365 days using current reference MRPs. Actual yearly spend depends on your prescribed course duration.
           </p>
         </div>
 
-        <div className="md:col-span-6">
+        <div className={panel ? "min-w-0" : "md:col-span-6"}>
           <PillStacks3D
             brandValue={brandPricePerUnit}
             genericValue={genericPricePerUnit}
             brandLabel={"BRAND " + inr2(brandPricePerUnit)}
             genericLabel={"PMBJP " + inr2(genericPricePerUnit)}
           />
-          <div className="font-mono-tech mt-1.5 flex items-center justify-between text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-            <span>3D Pill Stacks · True Relative Cost</span>
+          <div className="font-mono-tech mt-2 flex items-center justify-between text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <span>3D Pill Stacks · Relative cost</span>
             <span>Drag to orbit</span>
           </div>
         </div>

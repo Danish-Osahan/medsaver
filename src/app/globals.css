@@ -273,3 +273,13 @@ body {
 .reticle-cursor-box[data-locked="1"] .reticle-dot {
   background-color: var(--thermal);
 }
+
+/* PubChem 2D structure drawings are black on white: invert them on the dark stage only. */
+.molecule-img {
+  filter: invert(1) brightness(0.95) contrast(1.25);
+  mix-blend-mode: screen;
+}
+html[data-theme="light"] .molecule-img {
+  filter: none;
+  mix-blend-mode: multiply;
+}

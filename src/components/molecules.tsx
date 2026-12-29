@@ -62,16 +62,16 @@ export function Molecule3D({
 
   return (
     <div
-      className={`relative overflow-hidden border border-[#6bff8e]/25 bg-[#0a120e] ${heightClass}`}
+      className={`relative overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-panel)] ${heightClass}`}
     >
       <div ref={ref} className="h-full w-full" />
       {status === "loading" && (
-        <div className="font-mono-tech pointer-events-none absolute inset-0 flex items-center justify-center text-xs uppercase tracking-wider text-[#6bff8e]">
+        <div className="font-mono-tech pointer-events-none absolute inset-0 flex items-center justify-center text-xs uppercase tracking-wider text-[var(--phosphor)]">
           Loading 3D conformer…
         </div>
       )}
       {status === "error" && (
-        <div className="font-mono-tech pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-xs text-[#769282]">
+        <div className="font-mono-tech pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-xs text-[var(--ink-muted)]">
           3D conformer unavailable from PubChem.
         </div>
       )}
@@ -89,12 +89,12 @@ function MoleculeCard({ cid, combo }: { cid: number; combo: boolean }) {
           cid={cid}
           heightClass={combo ? "h-[280px]" : "h-[340px] sm:h-[380px]"}
         />
-        <div className="font-mono-tech flex items-center justify-between text-[11px] uppercase tracking-wider text-[#769282]">
+        <div className="font-mono-tech flex items-center justify-between text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
           <span>Drag to rotate · scroll to zoom</span>
           <button
             type="button"
             onClick={() => setShow3d(false)}
-            className="font-semibold text-[#6bff8e] hover:underline"
+            className="font-semibold text-[var(--phosphor)] hover:underline"
           >
             Back to 2D
           </button>
@@ -104,8 +104,8 @@ function MoleculeCard({ cid, combo }: { cid: number; combo: boolean }) {
   }
 
   return (
-    <div className="reticle-box flex flex-col justify-between border border-[#6bff8e]/20 bg-[#0a120e] p-4">
-      <div className="flex items-center justify-center bg-[#070b09] p-4">
+    <div className="reticle-box flex flex-col justify-between border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+      <div className="flex items-center justify-center bg-[var(--bg-panel-deep)] p-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/PNG?image_size=400x260`}
@@ -113,17 +113,17 @@ function MoleculeCard({ cid, combo }: { cid: number; combo: boolean }) {
           width={400}
           height={260}
           loading="lazy"
-          className="h-44 w-auto max-w-full object-contain invert brightness-95 contrast-125 mix-blend-screen"
+          className="h-44 w-auto max-w-full object-contain molecule-img"
         />
       </div>
-      <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-[#6bff8e]/10 pt-3">
-        <span className="font-mono-tech text-[11px] uppercase tracking-wider text-[#769282]">
+      <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
+        <span className="font-mono-tech text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
           PUBCHEM CID {cid}
         </span>
         <button
           type="button"
           onClick={() => setShow3d(true)}
-          className="font-mono-tech border border-[#6bff8e]/35 bg-[#6bff8e]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#6bff8e] transition hover:bg-[#6bff8e] hover:text-[#041209]"
+          className="font-mono-tech border border-[var(--border-strong)] bg-[var(--phosphor-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--phosphor)] transition hover:bg-[var(--phosphor)] hover:text-[var(--phosphor-ink)]"
         >
           Inspect 3D
         </button>
@@ -142,13 +142,13 @@ export default function MoleculeSection({
   if (!cids.length) return null;
   const combo = cids.length > 1;
   return (
-    <section className="border-t border-[#6bff8e]/15 py-6">
-      <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+    <section className="border-t border-[var(--border-hairline)] py-6">
+      <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
         Molecular Identity
       </div>
-      <p className="mt-1.5 mb-4 text-sm text-[#9bb5a5]">
+      <p className="mt-1.5 mb-4 text-sm text-[var(--ink-secondary)]">
         Every matched product contains the exact same active compound:{" "}
-        <span className="font-semibold text-[#edf5ef]">{molecule}</span>.
+        <span className="font-semibold text-[var(--ink-primary)]">{molecule}</span>.
       </p>
       <div className={combo ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : ""}>
         {cids.map((cid) => (
