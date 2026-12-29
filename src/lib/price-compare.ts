@@ -49,7 +49,7 @@ export type PriceComparison = {
   brandBeatsJan: boolean;
 };
 
-export const OUTLIER_FRACTION = 0.25;
+export const OUTLIER_FRACTION = 0.1;
 export const OUTLIER_MIN_SAMPLE = 5;
 export const DAYS_PER_MONTH = 30;
 
@@ -167,4 +167,55 @@ export function buildPriceComparison(input: {
       cheapestJan && cheapestBrand && cheapestBrand.pricePerUnit < cheapestJan.pricePerUnit - 1e-9
     ),
   };
+}
+
+export type ChoiceCards = {
+  /** Cheapest Jan Aushadhi option that is cheaper than the reference. */
+  jan: PriceRow | null;
+  /** Cheapest verified brand; falls back to the cheapest unverified brand only if no verified one exists. */
+  brand: PriceRow | null;
+  brandCount: number;
+  janCount: number;
+};
+
+export function pickChoiceCards(rows: PriceRow[]): ChoiceCards {
+  const brands = rows.filter((r) => r.kind === "brand");
+  const jans = rows.filter((r) => r.kind === "jan");
+  return {
+    jan: jans[0] ?? null,
+    brand: brands.find((r) => !r.unverified) ?? brands[0] ?? null,
+    brandCount: brands.length,
+    janCount: jans.length,
+  };
+}
+
+export type SortKey = "name" | "manufacturer" | "price" | "saving";
+export type SortDir = "asc" | "desc";
+
+export function filterAndSortRows(
+  rows: PriceRow[],
+  query: string,
+  key: SortKey,
+  dir: SortDir
+): PriceRow[] {
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? rows.filter(
+        (r) =>
+          r.name.toLowerCase().includes(q) ||
+          r.manufacturer.toLowerCase().includes(q) ||
+          (r.kind === "jan" && "jan aushadhi".includes(q))
+      )
+    : rows.slice();
+  const sign = dir === "asc" ? 1 : -1;
+  filtered.sort((a, b) => {
+    let c = 0;
+    if (key === "name") c = a.name.localeCompare(b.name);
+    else if (key === "manufacturer") c = a.manufacturer.localeCompare(b.manufacturer);
+    else if (key === "saving") c = b.pricePerUnit - a.pricePerUnit;
+    else c = a.pricePerUnit - b.pricePerUnit;
+    if (c === 0) c = a.pricePerUnit - b.pricePerUnit || a.name.localeCompare(b.name);
+    return c * sign;
+  });
+  return filtered;
 }

@@ -6,6 +6,9 @@ import {
   monthlySaving,
   unitWord,
   type PriceCandidate,
+  OUTLIER_FRACTION,
+  pickChoiceCards,
+  filterAndSortRows,
 } from "@/lib/price-compare";
 
 const brand = (
@@ -133,10 +136,13 @@ describe("ranking and savings", () => {
 });
 
 describe("outlier flag", () => {
-  it("flags prices under 25% of the median", () => {
+  it("flags prices under 10% of the median", () => {
+    expect(OUTLIER_FRACTION).toBe(0.1);
     expect(isUnverifiedPrice(0.28, 3.4, 100)).toBe(true);
-    expect(isUnverifiedPrice(0.85, 3.4, 100)).toBe(false);
-    expect(isUnverifiedPrice(0.84, 3.4, 100)).toBe(true);
+    expect(isUnverifiedPrice(0.34, 3.4, 100)).toBe(false);
+    expect(isUnverifiedPrice(0.33, 3.4, 100)).toBe(true);
+    // 17% of the median was flagged under the old 25% rule, not any more.
+    expect(isUnverifiedPrice(0.583, 3.4, 100)).toBe(false);
   });
 
   it("does not flag when the sample is small or the median is missing", () => {
@@ -153,8 +159,8 @@ describe("outlier flag", () => {
     const byId = Object.fromEntries(result.rows.map((r) => [r.id, r]));
     expect(byId.omey.unverified).toBe(true);
     expect(byId["207"].unverified).toBe(false);
-    expect(byId.ompic.unverified).toBe(true);
-    expect(result.flaggedCount).toBe(2);
+    expect(byId.ompic.unverified).toBe(false);
+    expect(result.flaggedCount).toBe(1);
     expect(result.cheapestVerified?.id).toBe("207");
   });
 
@@ -174,5 +180,76 @@ describe("unitWord", () => {
     expect(unitWord("cap")).toBe("capsule");
     expect(unitWord("tab", true)).toBe("tablets");
     expect(unitWord("ml", true)).toBe("ml");
+  });
+});
+
+describe("choice cards", () => {
+  const reference = { pricePerUnit: 2.4, unitLabel: "cap" };
+  const medianPrices = [2.4, 3.4, 3.4, 3.4, 3.4, 3.4];
+
+  it("prefers the cheapest verified brand over a cheaper unverified one", () => {
+    const result = buildPriceComparison({
+      reference,
+      candidates: [brand("omey", 0.28), brand("ompic", 0.583), jan("207", 0.929)],
+      brandPricesForMedian: medianPrices,
+    });
+    const cards = pickChoiceCards(result.rows);
+    expect(cards.brand?.id).toBe("ompic");
+    expect(cards.brand?.unverified).toBe(false);
+    expect(cards.jan?.id).toBe("207");
+    expect(cards.brandCount).toBe(2);
+  });
+
+  it("falls back to an unverified brand only when no verified brand exists", () => {
+    const result = buildPriceComparison({
+      reference,
+      candidates: [brand("omey", 0.28), brand("tiny", 0.3)],
+      brandPricesForMedian: medianPrices,
+    });
+    const cards = pickChoiceCards(result.rows);
+    expect(cards.brand?.id).toBe("omey");
+    expect(cards.brand?.unverified).toBe(true);
+    expect(cards.jan).toBeNull();
+  });
+
+  it("returns no brand card when nothing cheaper exists", () => {
+    const cards = pickChoiceCards([]);
+    expect(cards.brand).toBeNull();
+    expect(cards.jan).toBeNull();
+    expect(cards.brandCount).toBe(0);
+  });
+});
+
+describe("drawer table filter and sort", () => {
+  const rows = buildPriceComparison({
+    reference: { pricePerUnit: 2.4, unitLabel: "cap" },
+    candidates: [
+      { ...brand("ompic", 0.583, "cap", "Ompic 20mg Capsule"), manufacturer: "PCI Pharmaceuticals" },
+      { ...brand("kulgut", 0.667, "cap", "Kulgut Capsule"), manufacturer: "Novartis India Ltd" },
+      jan("207", 0.929),
+    ],
+    brandPricesForMedian: [2.4, 3.4, 3.4, 3.4, 3.4],
+  }).rows;
+
+  it("filters by name or manufacturer, case-insensitively", () => {
+    expect(filterAndSortRows(rows, "kulgut", "price", "asc").map((r) => r.id)).toEqual(["kulgut"]);
+    expect(filterAndSortRows(rows, "novartis", "price", "asc").map((r) => r.id)).toEqual(["kulgut"]);
+    expect(filterAndSortRows(rows, "jan aushadhi", "price", "asc").map((r) => r.id)).toEqual(["207"]);
+    expect(filterAndSortRows(rows, "zzz", "price", "asc")).toHaveLength(0);
+  });
+
+  it("sorts by price, savings, name and manufacturer", () => {
+    expect(filterAndSortRows(rows, "", "price", "asc").map((r) => r.id)).toEqual(["ompic", "kulgut", "207"]);
+    expect(filterAndSortRows(rows, "", "price", "desc").map((r) => r.id)).toEqual(["207", "kulgut", "ompic"]);
+    expect(filterAndSortRows(rows, "", "saving", "desc").map((r) => r.id)).toEqual(["ompic", "kulgut", "207"]);
+    expect(filterAndSortRows(rows, "", "saving", "asc").map((r) => r.id)).toEqual(["207", "kulgut", "ompic"]);
+    expect(filterAndSortRows(rows, "", "name", "asc").map((r) => r.id)).toEqual(["kulgut", "207", "ompic"]);
+    expect(filterAndSortRows(rows, "", "manufacturer", "asc").map((r) => r.id)).toEqual(["kulgut", "ompic", "207"]);
+  });
+
+  it("does not mutate the input rows", () => {
+    const before = rows.map((r) => r.id);
+    filterAndSortRows(rows, "", "name", "desc");
+    expect(rows.map((r) => r.id)).toEqual(before);
   });
 });
