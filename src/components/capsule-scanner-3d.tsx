@@ -85,9 +85,8 @@ export default function CapsuleScanner3D() {
         import("three"),
         import("three/examples/jsm/loaders/GLTFLoader.js"),
         import("three/examples/jsm/loaders/DRACOLoader.js"),
-        import("three/examples/jsm/environments/RoomEnvironment.js"),
       ])
-        .then(async ([THREE, { GLTFLoader }, { DRACOLoader }, { RoomEnvironment }]) => {
+        .then(async ([THREE, { GLTFLoader }, { DRACOLoader }]) => {
           if (disposed || !container) return;
 
           const width = container.clientWidth || 420;
@@ -117,10 +116,41 @@ export default function CapsuleScanner3D() {
 
           // Studio PMREM reflections via RoomEnvironment for realistic gelatin speculars
           const pmrem = new THREE.PMREMGenerator(renderer);
-          const roomEnv = new RoomEnvironment();
-          const envRT = pmrem.fromScene(roomEnv, 0.04);
+          // Dark studio environment with tall strip softboxes: gives the lacquered
+          // gold cap long, crisp reflection streaks instead of flat room-light blobs.
+          const studioEnv = new THREE.Scene();
+          studioEnv.background = new THREE.Color(0x020403);
+          const panel = (
+            color: number,
+            intensity: number,
+            w: number,
+            h: number,
+            pos: [number, number, number]
+          ) => {
+            const m = new THREE.Mesh(
+              new THREE.PlaneGeometry(w, h),
+              new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide })
+            );
+            m.position.set(...pos);
+            m.lookAt(0, 0, 0);
+            studioEnv.add(m);
+          };
+          panel(0xffedcc, 8.0, 0.8, 9, [3.2, 3, 6.5]); // warm key strip, front-right
+          panel(0xffffff, 3.0, 0.35, 9, [-3, 4, 6]); // thin crisp strip, front-left
+          panel(0xffb547, 5.0, 1.6, 8, [-6, 2, -3]); // warm amber rim, back-left
+          panel(0x6bff8e, 0.7, 2.0, 8, [6, -4, -5]); // phosphor rim, back-right
+          panel(0xfff1dc, 3.2, 10, 10, [0, 8, 0]); // soft top fill
+          panel(0x3a4a30, 1.2, 12, 12, [0, -8, 2]); // faint floor bounce
+          panel(0xffdca0, 1.3, 12, 12, [0, 1, 9]); // broad warm front fill
+          const envRT = pmrem.fromScene(studioEnv, 0.02);
           scene.environment = envRT.texture;
-          roomEnv.dispose();
+          studioEnv.traverse((o) => {
+            const mesh = o as InstanceType<typeof THREE.Mesh>;
+            if (mesh.isMesh) {
+              mesh.geometry.dispose();
+              (mesh.material as InstanceType<typeof THREE.Material>).dispose();
+            }
+          });
 
           // Key + Amber/Phosphor dual rim lighting rig
           const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.15);
@@ -283,36 +313,42 @@ export default function CapsuleScanner3D() {
                 const mat = mesh.material as InstanceType<typeof THREE.MeshPhysicalMaterial>;
                 if (mat && mat.isMeshStandardMaterial) {
                   mat.envMapIntensity = 0.62;
+                  if (mesh.name.startsWith("SM_Granules_")) {
+                    // Keep the pearl/amber/green pellets bright and glossy in the darker studio env
+                    mat.envMapIntensity = 1.5;
+                    mat.color.multiplyScalar(1.12);
+                  }
                   if (mesh.name.includes("Cap_Amber")) {
-                    mat.color.setHex(0xe87b0c);
-                    mat.emissive.setHex(0x5c2800);
-                    mat.emissiveIntensity = 0.25;
-                    mat.roughness = 0.09;
-                    mat.metalness = 0.04;
+                    // Deep gold lacquer: opaque, metallic-leaning base under a full clearcoat
+                    mat.color.setHex(0xd99a2b);
+                    mat.emissive.setHex(0x3a2206);
+                    mat.emissiveIntensity = 0.18;
+                    mat.roughness = 0.2;
+                    mat.metalness = 0.5;
                     mat.clearcoat = 1.0;
-                    mat.clearcoatRoughness = 0.03;
-                    mat.ior = 1.49;
-                    mat.transmission = 0.38;
-                    mat.thickness = 0.85;
-                    mat.attenuationColor = new THREE.Color(0xc95a00);
-                    mat.attenuationDistance = 0.55;
-                    mat.transparent = true;
-                    mat.opacity = 0.92;
+                    mat.clearcoatRoughness = 0.06;
+                    mat.ior = 1.5;
+                    mat.transmission = 0.0;
+                    mat.thickness = 0;
+                    mat.transparent = false;
+                    mat.opacity = 1;
+                    mat.envMapIntensity = 1.15;
                   } else if (mesh.name.includes("Body_Green")) {
-                    mat.color.setHex(0x14b84b);
-                    mat.emissive.setHex(0x064019);
-                    mat.emissiveIntensity = 0.28;
-                    mat.roughness = 0.10;
-                    mat.metalness = 0.04;
+                    mat.color.setHex(0x3ce878);
+                    mat.emissive.setHex(0x064d1c);
+                    mat.emissiveIntensity = 0.3;
+                    mat.roughness = 0.14;
+                    mat.metalness = 0.0;
                     mat.clearcoat = 1.0;
                     mat.clearcoatRoughness = 0.03;
                     mat.ior = 1.49;
-                    mat.transmission = 0.44;
-                    mat.thickness = 0.85;
-                    mat.attenuationColor = new THREE.Color(0x0a8a35);
-                    mat.attenuationDistance = 0.55;
+                    mat.transmission = 0.5;
+                    mat.thickness = 0.6;
+                    mat.envMapIntensity = 0.8;
+                    mat.attenuationColor = new THREE.Color(0x1fd45c);
+                    mat.attenuationDistance = 0.9;
                     mat.transparent = true;
-                    mat.opacity = 0.88;
+                    mat.opacity = 1;
                   }
                   mat.needsUpdate = true;
                 }
@@ -336,8 +372,8 @@ export default function CapsuleScanner3D() {
                 const mesh = obj as InstanceType<typeof THREE.Mesh>;
                 const mat = mesh.material as InstanceType<typeof THREE.MeshStandardMaterial>;
                 if (mat && mat.isMeshStandardMaterial) {
-                  mat.envMapIntensity = 0.32;
-                  mat.color.multiplyScalar(0.68);
+                  mat.envMapIntensity = 1.0;
+                  mat.color.multiplyScalar(0.95);
                   mat.roughness = Math.max(mat.roughness, 0.48);
                 }
                 if (mesh.name === "SM_Tablet_Round_Scored") {

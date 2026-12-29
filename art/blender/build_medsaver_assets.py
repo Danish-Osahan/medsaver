@@ -139,29 +139,29 @@ def create_foil_normal_image():
 def build_materials():
     mats = {}
 
-    # Glossy amber gelatin (Branded side - Thermal Amber #FFB547)
+    # Deep gold lacquer (Branded side - #D99A2B): opaque metallic-leaning gold
+    # under a full clear coat, matching the Three.js override in capsule-scanner-3d.tsx
     mats["amber_gelatin"] = make_principled_material(
         "MAT_Gelatin_Amber",
-        base_color=(1.0, 0.56, 0.11, 1.0),
-        metallic=0.0,
-        roughness=0.08,
-        ior=1.49,
-        transmission=0.46,
+        base_color=(0.694, 0.323, 0.024, 1.0),
+        metallic=0.5,
+        roughness=0.2,
+        ior=1.5,
+        transmission=0.0,
         coat_weight=1.0,
-        coat_roughness=0.03,
-        emission_color=(1.0, 0.62, 0.15, 1.0),
-        emission_strength=0.10,
-        subsurface_weight=0.15,
+        coat_roughness=0.06,
+        emission_color=(0.043, 0.016, 0.002, 1.0),
+        emission_strength=0.18,
     )
 
     # Phosphor green translucent gelatin (Jan Aushadhi side - #6BFF8E)
     mats["green_gelatin"] = make_principled_material(
         "MAT_Gelatin_Phosphor",
-        base_color=(0.14, 0.92, 0.42, 1.0),
+        base_color=(0.046, 0.814, 0.187, 1.0),
         metallic=0.0,
-        roughness=0.09,
+        roughness=0.14,
         ior=1.49,
-        transmission=0.54,
+        transmission=0.5,
         coat_weight=1.0,
         coat_roughness=0.03,
         emission_color=(0.25, 1.0, 0.52, 1.0),
