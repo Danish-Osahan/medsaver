@@ -2,11 +2,12 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { MeshGradient } from "@paper-design/shaders-react";
+import { useThemeMode } from "@/lib/theme";
 
 const emptySubscribe = () => () => {};
 
-/** Calibrated low-key optical phosphor shader behind the hero stage; respects prefers-reduced-motion. */
 export default function ShaderHero() {
+  const theme = useThemeMode();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -21,6 +22,15 @@ export default function ShaderHero() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  if (theme === "light") {
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(85%_70%_at_75%_20%,rgba(10,125,62,0.10),rgba(244,247,244,0.96)_72%)]"
+      />
+    );
+  }
 
   if (!mounted || reducedMotion) {
     return (

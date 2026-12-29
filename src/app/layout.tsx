@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Mascot from "@/components/mascot";
+import HeaderControls from "@/components/header-controls";
+import ReticleCursor from "@/components/reticle-cursor";
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
@@ -39,36 +41,39 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${bricolage.variable} ${jakarta.variable} ${plexMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={bricolage.variable + " " + jakarta.variable + " " + plexMono.variable + " h-full antialiased"}
     >
-      <body className="flex min-h-full flex-col bg-[#070b09] text-[#edf5ef] selection:bg-[#6bff8e] selection:text-[#041209]">
-        <header className="sticky top-0 z-40 border-b border-[#6bff8e]/15 bg-[#070b09]/90 backdrop-blur-md">
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <body className="flex min-h-full flex-col bg-[var(--bg-void)] text-[var(--ink-primary)] selection:bg-[var(--phosphor)] selection:text-[var(--phosphor-ink)]">
+        <ReticleCursor />
+        <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-void)]/90 backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
             <Link
               href="/"
               className="group flex items-center gap-2.5 focus-visible:outline-none"
             >
               <Mascot size={30} />
               <div className="flex flex-col">
-                <span className="font-display text-base font-extrabold uppercase leading-none tracking-tight text-[#edf5ef] group-hover:text-[#6bff8e] transition-colors">
+                <span className="font-display text-base font-extrabold uppercase leading-none tracking-tight text-[var(--ink-primary)] transition-colors group-hover:text-[var(--phosphor)]">
                   MedSaver
                 </span>
-                <span className="font-mono-tech mt-0.5 hidden text-[10px] uppercase tracking-[0.14em] text-[#769282] sm:inline">
+                <span className="font-mono-tech mt-0.5 hidden text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)] sm:inline">
                   IN-PHARMA · PMBJP INDEX
                 </span>
               </div>
             </Link>
 
-            <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-3">
+            <nav aria-label="Primary" className="flex items-center gap-1.5 sm:gap-2.5">
+              <HeaderControls />
               <Link
                 href="/play"
-                className="font-mono-tech whitespace-nowrap border border-[#6bff8e]/20 bg-[#0d1511] px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-wider text-[#9bb5a5] transition hover:border-[#6bff8e]/50 hover:text-[#edf5ef] sm:px-3.5 sm:text-xs"
+                className="font-mono-tech hidden whitespace-nowrap border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-wider text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] md:inline-block md:px-3.5 md:text-xs"
               >
                 Molecule ID
               </Link>
               <Link
                 href="/calculator"
-                className="font-mono-tech whitespace-nowrap border border-[#6bff8e] bg-[#6bff8e] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad] sm:px-4 sm:text-xs"
+                className="font-mono-tech whitespace-nowrap border border-[var(--phosphor)] bg-[var(--phosphor)] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--phosphor-ink)] transition hover:bg-[var(--phosphor-hover)] sm:px-4 sm:text-xs"
               >
                 My Medicines
               </Link>
@@ -78,24 +83,24 @@ export default function RootLayout({
 
         {children}
 
-        <footer className="mt-16 border-t border-[#6bff8e]/15 bg-[#050806] px-4 py-8 sm:px-6">
+        <footer className="mt-16 border-t border-[var(--border-hairline)] bg-[var(--bg-footer)] px-4 py-8 sm:px-6">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="max-w-2xl">
-              <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+              <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
                 MedSaver · Informational Price Index
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#769282]">
+              <p className="mt-2 text-xs leading-relaxed text-[var(--ink-muted)]">
                 MedSaver is informational only. Equivalent listings share the same active
                 ingredient, strength, dosage form, and release type (sustained/extended release is
                 never matched to immediate release). Reference MRPs come from the PMBJP Jan
-                Aushadhi catalog and Indian Medicine Dataset and may vary by pharmacy or batch.
-                Always consult your doctor or pharmacist before changing any medicine.
+                Aushadhi catalog and Indian branded MRP datasets. Always consult a qualified doctor
+                or pharmacist before changing any medication.
               </p>
             </div>
-            <div className="font-mono-tech flex shrink-0 flex-col gap-1 text-[11px] text-[#769282] sm:text-right">
-              <span>246,064 BRANDED SKUS</span>
-              <span>2,439 PMBJP GENERICS</span>
-              <span className="text-[#9bb5a5]">DATA: PMBI.CO.IN</span>
+            <div className="font-mono-tech flex shrink-0 flex-wrap gap-4 text-xs uppercase tracking-wider text-[var(--ink-secondary)]">
+              <Link href="/" className="transition hover:text-[var(--phosphor)]">Scanner</Link>
+              <Link href="/calculator" className="transition hover:text-[var(--phosphor)]">Calculator</Link>
+              <Link href="/play" className="transition hover:text-[var(--phosphor)]">Molecule ID</Link>
             </div>
           </div>
         </footer>

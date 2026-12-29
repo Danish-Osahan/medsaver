@@ -30,11 +30,11 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
   });
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-      <div className="border-b border-[#6bff8e]/15 pb-4">
+    <main className="film-wipe-enter mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <div className="border-b border-[var(--border-hairline)] pb-4">
         <Link
           href="/"
-          className="font-mono-tech inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[#9bb5a5] transition hover:text-[#6bff8e]"
+          className="font-mono-tech inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[var(--ink-secondary)] transition hover:text-[var(--phosphor)]"
         >
           ← Scan another medicine
         </Link>
@@ -47,29 +47,29 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
       )}
 
       {/* PMBJP Official Specification Sheet */}
-      <section className="reticle-box mt-6 border border-[#6bff8e]/30 bg-[#0a130e] p-5 sm:p-7">
+      <section className="reticle-box mt-6 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0 flex-1">
-            <span className="font-mono-tech inline-block border border-[#6bff8e]/50 bg-[#6bff8e]/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-[#6bff8e]">
+            <span className="font-mono-tech inline-block border border-[var(--border-strong)] bg-[var(--phosphor-soft)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-[var(--phosphor)]">
               OFFICIAL JAN AUSHADHI · PMBJP #{g.code}
             </span>
-            <h1 className="font-display mt-3 text-2xl font-extrabold uppercase leading-tight tracking-tight text-[#edf5ef] sm:text-4xl">
+            <h1 className="font-display mt-3 text-2xl font-extrabold uppercase leading-tight tracking-tight text-[var(--ink-primary)] sm:text-4xl">
               {g.product}
             </h1>
-            <p className="font-mono-tech mt-2 text-xs uppercase tracking-wider text-[#769282]">
+            <p className="font-mono-tech mt-2 text-xs uppercase tracking-wider text-[var(--ink-muted)]">
               PACK: {g.unit} · UPDATED: {updatedDate}
             </p>
           </div>
 
-          <div className="border-t border-[#6bff8e]/15 pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6 sm:text-right">
-            <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#6bff8e]">
+          <div className="border-t border-[var(--border-hairline)] pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6 sm:text-right">
+            <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[var(--phosphor)]">
               PMBJP Unit Rate
             </div>
-            <div className="font-mono-tech mt-1 text-3xl font-bold tabular-nums text-[#6bff8e] sm:text-4xl">
+            <div className="font-mono-tech mt-1 text-3xl font-bold tabular-nums text-[var(--phosphor)] sm:text-4xl">
               {inr(perU)}
-              <span className="text-sm font-normal text-[#9bb5a5]">/{g.unitLabel}</span>
+              <span className="text-sm font-normal text-[var(--ink-secondary)]">/{g.unitLabel}</span>
             </div>
-            <div className="font-mono-tech mt-1 text-xs text-[#769282]">
+            <div className="font-mono-tech mt-1 text-xs text-[var(--ink-muted)]">
               MRP {inr(g.mrp)} · {g.unit}
             </div>
           </div>
@@ -82,19 +82,19 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
 
       {g.siblings.length > 0 && (
         <section className="mt-4">
-          <div className="font-mono-tech border-b border-[#6bff8e]/15 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9bb5a5]">
+          <div className="font-mono-tech border-b border-[var(--border-hairline)] pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
             Other Jan Aushadhi Packs · Same Composition
           </div>
-          <ul className="divide-y divide-[#6bff8e]/10 border-b border-[#6bff8e]/15">
+          <ul className="divide-y divide-[var(--border-hairline)] border-b border-[var(--border-hairline)]">
             {g.siblings.map((s) => (
               <li key={s.code} className="flex items-center justify-between gap-4 py-3 text-sm">
                 <Link
                   href={`/generic/${s.code}`}
-                  className="font-display font-bold text-[#edf5ef] transition hover:text-[#6bff8e]"
+                  className="font-display font-bold text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
                 >
-                  {s.product} <span className="font-mono-tech text-xs font-normal text-[#769282]">({s.unit})</span>
+                  {s.product} <span className="font-mono-tech text-xs font-normal text-[var(--ink-muted)]">({s.unit})</span>
                 </Link>
-                <span className="font-mono-tech shrink-0 font-bold tabular-nums text-[#6bff8e]">
+                <span className="font-mono-tech shrink-0 font-bold tabular-nums text-[var(--phosphor)]">
                   {inr(s.mrp / (s.unitCount > 0 ? s.unitCount : 1))}/{s.unitLabel}
                 </span>
               </li>

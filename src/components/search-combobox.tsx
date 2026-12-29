@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SearchHit } from "@/lib/drugs";
+import { playSfx } from "@/lib/sound";
 
 type Props = {
   label?: string;
@@ -14,6 +15,31 @@ type Props = {
   externalQuery?: string;
   onQueryChange?: (q: string) => void;
 };
+
+function RollingPct({ target }: { target: number }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (target <= 0) {
+      setShown(0);
+      return;
+    }
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(target);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const p = Math.min(1, (now - t0) / 360);
+      const ease = 1 - Math.pow(1 - p, 3);
+      setShown(Math.round(target * ease));
+      if (p < 1) raf = window.requestAnimationFrame(step);
+    };
+    raf = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(raf);
+  }, [target]);
+  return <span className="tabular-nums">{shown}%</span>;
+}
 
 export default function SearchCombobox({
   label = "Search medicines by brand or salt name",
@@ -32,8 +58,10 @@ export default function SearchCombobox({
 
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [resultBatch, setResultBatch] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -54,30 +82,38 @@ export default function SearchCombobox({
     if (s.length < 2) {
       setHits([]);
       setLoading(false);
+      setScanning(false);
       setOpen(false);
       setActiveIdx(-1);
       return;
     }
 
     setLoading(true);
+    setScanning(true);
     setOpen(true);
     timerRef.current = setTimeout(() => {
       const ctrl = new AbortController();
       abortRef.current = ctrl;
-      fetch(`/api/search?q=${encodeURIComponent(s)}`, { signal: ctrl.signal })
+      fetch("/api/search?q=" + encodeURIComponent(s), { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : []))
         .then((data: SearchHit[]) => {
-          setHits(Array.isArray(data) ? data : []);
-          setActiveIdx(Array.isArray(data) && data.length > 0 ? 0 : -1);
+          const list = Array.isArray(data) ? data : [];
+          setHits(list);
+          setResultBatch((b) => b + 1);
+          setActiveIdx(list.length > 0 ? 0 : -1);
           setLoading(false);
+          setScanning(false);
+          if (list.length > 0) playSfx("scan");
         })
         .catch((e) => {
-          if (e?.name !== "AbortError") setLoading(false);
+          if (e?.name !== "AbortError") {
+            setLoading(false);
+            setScanning(false);
+          }
         });
     }, 180);
   }
 
-  // Trigger search when externalQuery is updated programmatically (e.g. example buttons)
   const prevExtRef = useRef<string | undefined>(externalQuery);
   useEffect(() => {
     if (externalQuery !== undefined && externalQuery !== prevExtRef.current) {
@@ -90,7 +126,6 @@ export default function SearchCombobox({
     }
   }, [externalQuery]);
 
-  // Press "/" to focus the hero search bar from anywhere
   useEffect(() => {
     if (variant !== "hero") return;
     function onKey(e: KeyboardEvent) {
@@ -104,7 +139,6 @@ export default function SearchCombobox({
     return () => window.removeEventListener("keydown", onKey);
   }, [variant]);
 
-  // Close on outside click
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -120,6 +154,7 @@ export default function SearchCombobox({
   }, []);
 
   function choose(hit: SearchHit) {
+    playSfx("click");
     setOpen(false);
     setActiveIdx(-1);
     if (clearOnSelect) {
@@ -156,28 +191,44 @@ export default function SearchCombobox({
     }
   }
 
+  const bestSavePct = useMemo(() => {
+    let max = 0;
+    for (const h of hits) {
+      const m = /^Save\s+(\d+)%/i.exec(h.tag);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return max;
+  }, [hits]);
+
   const isHero = variant === "hero";
   const showDropdown = open && q.trim().length >= 2;
   const activeOptionId =
     showDropdown && activeIdx >= 0 && hits[activeIdx]
-      ? `${listboxId}-opt-${activeIdx}`
+      ? listboxId + "-opt-" + activeIdx
       : undefined;
 
   return (
-    <div ref={containerRef} className={`relative w-full ${isHero ? "z-40" : "z-30"}`}>
+    <div ref={containerRef} className={"relative w-full " + (isHero ? "z-40" : "z-30")}>
       <label htmlFor={inputId} className="sr-only">
         {label}
       </label>
       <div
         className={
           isHero
-            ? "reticle-box flex items-center border border-[#6bff8e]/35 bg-[#0a120e]/95 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.65)] transition focus-within:border-[#6bff8e]"
-            : "flex items-center border border-[#6bff8e]/25 bg-[#0a120e] p-1 transition focus-within:border-[#6bff8e]"
+            ? "reticle-box relative flex items-center overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-panel)] transition focus-within:border-[var(--phosphor)]"
+            : "relative flex items-center overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 transition focus-within:border-[var(--phosphor)]"
         }
       >
+        {/* Active scanner sweep beam while typing / fetching */}
+        {scanning && (
+          <span
+            aria-hidden="true"
+            className="scanner-beam pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[var(--phosphor)]/25 to-transparent"
+          />
+        )}
         <span
           aria-hidden="true"
-          className="font-mono-tech hidden pl-3 pr-1 text-xs font-semibold uppercase tracking-widest text-[#6bff8e] sm:inline"
+          className="font-mono-tech relative z-10 hidden pl-3 pr-1 text-xs font-semibold uppercase tracking-widest text-[var(--phosphor)] sm:inline"
         >
           RX//
         </span>
@@ -201,14 +252,14 @@ export default function SearchCombobox({
           autoComplete="off"
           className={
             isHero
-              ? "w-full min-w-0 bg-transparent px-3 py-3 text-base font-medium text-[#edf5ef] placeholder:text-[#769282] focus:outline-none"
-              : "w-full min-w-0 bg-transparent px-3 py-2.5 text-sm font-medium text-[#edf5ef] placeholder:text-[#769282] focus:outline-none"
+              ? "relative z-10 w-full min-w-0 bg-transparent px-3 py-3 text-base font-medium text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+              : "relative z-10 w-full min-w-0 bg-transparent px-3 py-2.5 text-sm font-medium text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
           }
         />
         {!q && isHero && (
           <kbd
             aria-hidden="true"
-            className="font-mono-tech mr-2 hidden border border-[#6bff8e]/20 bg-[#121e18] px-2 py-0.5 text-[11px] text-[#769282] sm:inline-block"
+            className="font-mono-tech relative z-10 mr-2 hidden border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)] sm:inline-block"
           >
             /
           </kbd>
@@ -218,7 +269,7 @@ export default function SearchCombobox({
             type="button"
             aria-label="Clear search"
             onClick={() => setQuery("")}
-            className="font-mono-tech mr-1 px-2 py-1 text-xs text-[#769282] transition hover:text-[#edf5ef]"
+            className="font-mono-tech relative z-10 mr-1 px-2 py-1 text-xs text-[var(--ink-muted)] transition hover:text-[var(--ink-primary)]"
           >
             CLR
           </button>
@@ -231,8 +282,8 @@ export default function SearchCombobox({
           }}
           className={
             isHero
-              ? "font-mono-tech shrink-0 bg-[#6bff8e] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad] active:scale-[0.98]"
-              : "font-mono-tech shrink-0 bg-[#6bff8e] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad] active:scale-[0.98]"
+              ? "font-mono-tech relative z-10 shrink-0 bg-[var(--phosphor)] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[var(--phosphor-ink)] transition hover:bg-[var(--phosphor-hover)] active:scale-[0.98]"
+              : "font-mono-tech relative z-10 shrink-0 bg-[var(--phosphor)] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[var(--phosphor-ink)] transition hover:bg-[var(--phosphor-hover)] active:scale-[0.98]"
           }
         >
           {onSelect ? "Add" : "Scan"}
@@ -240,80 +291,87 @@ export default function SearchCombobox({
       </div>
 
       {showDropdown && (
-        <ul
-          id={listboxId}
-          role="listbox"
-          aria-label="Medicine search results"
-          className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-80 overflow-y-auto border border-[#6bff8e]/35 bg-[#0a120e] text-left shadow-[0_24px_64px_rgba(0,0,0,0.85)]"
-        >
-          {loading && (
-            <li className="font-mono-tech px-4 py-3 text-xs uppercase tracking-wider text-[#6bff8e]">
-              Scanning 246,064 Indian brands…
-            </li>
-          )}
-          {!loading && hits.length === 0 && (
-            <li className="px-4 py-3.5 text-sm text-[#9bb5a5]">
-              No matches for &ldquo;{q.trim()}&rdquo;. Try the active salt name (for example:
-              paracetamol, pantoprazole, telmisartan).
-            </li>
-          )}
-          {!loading &&
-            hits.map((h, i) => {
-              const selected = i === activeIdx;
-              const isSave = h.tag.startsWith("Save ");
-              return (
-                <li
-                  key={h.href}
-                  id={`${listboxId}-opt-${i}`}
-                  role="option"
-                  aria-selected={selected}
-                  onMouseEnter={() => setActiveIdx(i)}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    choose(h);
-                  }}
-                  className={`flex cursor-pointer items-center justify-between gap-3 border-b border-[#6bff8e]/10 px-4 py-3 last:border-b-0 transition ${
-                    selected
-                      ? "bg-[#15281e]"
-                      : "hover:bg-[#111e17]"
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-display text-sm font-bold text-[#edf5ef]">
-                        {h.label}
+        <div className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-surface)] text-left shadow-[var(--shadow-panel)]">
+          {/* Scanner telemetry strip with rolling savings readout */}
+          <div className="font-mono-tech flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3.5 py-2 text-[10px] uppercase tracking-[0.14em]">
+            <span className="text-[var(--ink-muted)]">
+              {loading ? "OPTICAL SCAN · 246,064 SKUS…" : hits.length + " MATCH" + (hits.length === 1 ? "" : "ES") + " DEVELOPED"}
+            </span>
+            {!loading && bestSavePct > 0 && (
+              <span className="font-bold text-[var(--phosphor)]">
+                UP TO <RollingPct key={resultBatch} target={bestSavePct} /> LOWER
+              </span>
+            )}
+          </div>
+
+          <ul
+            id={listboxId}
+            role="listbox"
+            aria-label="Medicine search results"
+            className="max-h-80 overflow-y-auto"
+          >
+            {loading && (
+              <li className="font-mono-tech px-4 py-3 text-xs uppercase tracking-wider text-[var(--phosphor)]">
+                Scanning 246,064 Indian brands…
+              </li>
+            )}
+            {!loading && hits.length === 0 && (
+              <li className="px-4 py-3.5 text-sm text-[var(--ink-secondary)]">
+                No matches for &ldquo;{q.trim()}&rdquo;. Try the active salt name (for example:
+                paracetamol, pantoprazole, telmisartan).
+              </li>
+            )}
+            {!loading &&
+              hits.map((h, i) => {
+                const selected = i === activeIdx;
+                const isSave = h.tag.startsWith("Save ");
+                return (
+                  <li
+                    key={resultBatch + "-" + h.href}
+                    id={listboxId + "-opt-" + i}
+                    role="option"
+                    aria-selected={selected}
+                    onMouseEnter={() => setActiveIdx(i)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      choose(h);
+                    }}
+                    style={{ animationDelay: Math.min(i * 32, 180) + "ms" }}
+                    className={"develop-in flex cursor-pointer items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3 last:border-b-0 transition " + (selected ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-panel)]")}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-display text-sm font-bold text-[var(--ink-primary)]">
+                          {h.label}
+                        </span>
+                        {h.isNti && (
+                          <span
+                            title="Narrow therapeutic index medicine"
+                            className="font-mono-tech shrink-0 border border-[var(--thermal)]/50 bg-[var(--thermal-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[var(--thermal)]"
+                          >
+                            NTI
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">{h.sub}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-0.5">
+                      <span
+                        className={"font-mono-tech px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide " + (isSave ? "border border-[var(--border-strong)] bg-[var(--phosphor-soft)] text-[var(--phosphor)]" : "border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)]")}
+                      >
+                        {h.tag}
                       </span>
-                      {h.isNti && (
-                        <span
-                          title="Narrow therapeutic index medicine"
-                          className="font-mono-tech shrink-0 border border-[#ffb547]/50 bg-[#ffb547]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#ffb547]"
-                        >
-                          NTI
+                      {h.pricePerUnit != null && h.pricePerUnit > 0 && (
+                        <span className="font-mono-tech text-[11px] tabular-nums text-[var(--thermal)]">
+                          ₹{h.pricePerUnit.toFixed(2)}/{h.unitLabel || "unit"}
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-[#9bb5a5]">{h.sub}</p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-0.5">
-                    <span
-                      className={`font-mono-tech px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
-                        isSave
-                          ? "border border-[#6bff8e]/40 bg-[#6bff8e]/15 text-[#6bff8e]"
-                          : "border border-[#6bff8e]/15 bg-[#121e18] text-[#9bb5a5]"
-                      }`}
-                    >
-                      {h.tag}
-                    </span>
-                    {h.pricePerUnit != null && h.pricePerUnit > 0 && (
-                      <span className="font-mono-tech text-[11px] tabular-nums text-[#ffb547]">
-                        ₹{h.pricePerUnit.toFixed(2)}/{h.unitLabel || "unit"}
-                      </span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-        </ul>
+                  </li>
+                );
+              })}
+          </ul>
+        </div>
       )}
     </div>
   );

@@ -3,18 +3,59 @@
 :root {
   --bg-void: #070b09;
   --bg-surface: #0d1511;
+  --bg-panel: #0a120e;
+  --bg-panel-deep: #070c09;
   --bg-elevated: #121e18;
   --bg-hover: #17271f;
-  --border-hairline: rgba(107, 255, 142, 0.14);
-  --border-strong: rgba(107, 255, 142, 0.34);
+  --bg-footer: #050806;
+  --border-hairline: rgba(107, 255, 142, 0.15);
+  --border-strong: rgba(107, 255, 142, 0.36);
   --ink-primary: #edf5ef;
   --ink-secondary: #9bb5a5;
   --ink-muted: #769282;
   --phosphor: #6bff8e;
+  --phosphor-hover: #93ffad;
+  --phosphor-ink: #041209;
   --phosphor-dim: #26994a;
+  --phosphor-soft: rgba(107, 255, 142, 0.10);
   --thermal: #ffb547;
   --thermal-dim: #9c6210;
+  --thermal-soft: rgba(255, 181, 71, 0.14);
   --alert: #ff5c5c;
+  --alert-soft: rgba(255, 92, 92, 0.12);
+  --grid-line: rgba(107, 255, 142, 0.045);
+  --scanline: rgba(107, 255, 142, 0.03);
+  --stage-radial: radial-gradient(65% 65% at 50% 50%, rgba(22, 82, 50, 0.28), rgba(7, 11, 9, 0.98) 74%);
+  --shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.62);
+}
+
+[data-theme="light"] {
+  --bg-void: #f4f7f4;
+  --bg-surface: #ffffff;
+  --bg-panel: #ebf2ed;
+  --bg-panel-deep: #e2ece5;
+  --bg-elevated: #ffffff;
+  --bg-hover: #dfeae2;
+  --bg-footer: #e6efe8;
+  --border-hairline: rgba(11, 88, 45, 0.16);
+  --border-strong: rgba(10, 125, 62, 0.42);
+  --ink-primary: #0b1f14;
+  --ink-secondary: #2e4a3a;
+  --ink-muted: #4b6857;
+  --phosphor: #0a7d3e;
+  --phosphor-hover: #076330;
+  --phosphor-ink: #ffffff;
+  --phosphor-dim: #08602f;
+  --phosphor-soft: rgba(10, 125, 62, 0.10);
+  --thermal: #b55d00;
+  --thermal-dim: #8a4600;
+  --thermal-soft: rgba(181, 93, 0, 0.12);
+  --alert: #c92a2a;
+  --alert-soft: rgba(201, 42, 42, 0.10);
+  --grid-line: rgba(10, 125, 62, 0.065);
+  --scanline: rgba(10, 125, 62, 0.025);
+  --stage-radial: radial-gradient(65% 65% at 50% 50%, rgba(16, 130, 72, 0.13), rgba(235, 243, 238, 0.98) 76%);
+  --shadow-panel: 0 14px 36px rgba(11, 31, 20, 0.10);
 }
 
 @theme inline {
@@ -29,6 +70,11 @@ html {
   background-color: var(--bg-void);
   color: var(--ink-primary);
   color-scheme: dark;
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
 }
 
 body {
@@ -46,25 +92,27 @@ body {
   font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Subtle optical scanline texture — sits strictly behind/below content, never over text */
 .optical-grid {
   background-image:
-    linear-gradient(to right, rgba(107, 255, 142, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(107, 255, 142, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
 .scanlines {
   background-image: repeating-linear-gradient(
     to bottom,
-    rgba(107, 255, 142, 0.03) 0px,
-    rgba(107, 255, 142, 0.03) 1px,
+    var(--scanline) 0px,
+    var(--scanline) 1px,
     transparent 1px,
     transparent 4px
   );
 }
 
-/* Corner reticle brackets for instrument panels */
+.stage-radial {
+  background: var(--stage-radial);
+}
+
 .reticle-box {
   position: relative;
 }
@@ -75,7 +123,7 @@ body {
   width: 10px;
   height: 10px;
   pointer-events: none;
-  border-color: rgba(107, 255, 142, 0.55);
+  border-color: var(--border-strong);
 }
 .reticle-box::before {
   top: -1px;
@@ -90,7 +138,76 @@ body {
   border-right: 2px solid;
 }
 
-/* --- motion --- */
+@view-transition {
+  navigation: auto;
+}
+
+@keyframes film-wipe-out {
+  from { clip-path: inset(0 0 0 0); opacity: 1; }
+  to { clip-path: inset(0 100% 0 0); opacity: 0.72; }
+}
+@keyframes film-wipe-in {
+  from { clip-path: inset(0 0 0 100%); opacity: 0.75; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+
+::view-transition-old(root) {
+  animation: film-wipe-out 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+::view-transition-new(root) {
+  animation: film-wipe-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes film-strip-enter {
+  from {
+    opacity: 0.01;
+    clip-path: inset(0 0 0 3%);
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: translateX(0);
+  }
+}
+.film-wipe-enter {
+  animation: film-strip-enter 0.28s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+@keyframes scanner-sweep {
+  0% { transform: translateX(-100%); opacity: 0; }
+  15% { opacity: 0.95; }
+  85% { opacity: 0.95; }
+  100% { transform: translateX(260%); opacity: 0; }
+}
+.scanner-beam {
+  animation: scanner-sweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes develop-sharp {
+  0% {
+    opacity: 0;
+    filter: blur(3px) contrast(1.4);
+    transform: translateX(-6px) skewX(-3deg);
+    clip-path: inset(0 18% 0 0);
+  }
+  45% {
+    opacity: 0.88;
+    filter: blur(0.8px) contrast(1.15);
+    transform: translateX(2px) skewX(1deg);
+    clip-path: inset(0 2% 0 0);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+.develop-in {
+  animation: develop-sharp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @keyframes fadeup {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -130,13 +247,17 @@ body {
   animation: pulse-reticle 1.4s ease-in-out infinite;
 }
 
-/* Focus ring */
 :focus-visible {
   outline: 2px solid var(--phosphor);
   outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  .film-wipe-enter,
+  .scanner-beam,
+  .develop-in,
   .stagger,
   .countup-pop,
   .bar-grow,

@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import SearchCombobox from "@/components/search-combobox";
 import CountUp from "@/components/count-up";
-import SavingsGauge3D from "@/components/savings-gauge-3d";
-import BlisterProp3D from "@/components/blister-prop-3d";
+import Pillbox3D from "@/components/pillbox-3d";
+import ShareSavingsCard from "@/components/share-savings-card";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
+import { calculatePortfolioSavings, clampUnitsPerDay, formatInrWhole } from "@/lib/savings";
+import { playSfx } from "@/lib/sound";
 import type { SearchHit } from "@/lib/drugs";
 
 const STORAGE_KEY = "medsaver_my_medicines_v1";
@@ -33,13 +35,6 @@ const QUICK_ADD = [
   { slug: "ecosprin-75-tablet", label: "Ecosprin 75" },
   { slug: "thyronorm-50mcg-tablet", label: "Thyronorm 50" },
 ];
-
-const inr = (n: number) =>
-  "₹" +
-  n.toLocaleString("en-IN", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
 
 const inrExact = (n: number) => "₹" + n.toFixed(2);
 
@@ -72,7 +67,7 @@ function CalculatorInner() {
   useEffect(() => {
     if (!addSlug) return;
     let dead = false;
-    fetch(`/api/medicine/${encodeURIComponent(addSlug)}`)
+    fetch("/api/medicine/" + encodeURIComponent(addSlug))
       .then((r) => (r.ok ? r.json() : null))
       .then((hit: SearchHit | null) => {
         if (dead || !hit) return;
@@ -87,14 +82,15 @@ function CalculatorInner() {
   function addFromHit(hit: SearchHit) {
     setItems((prev) => {
       if (prev.some((x) => x.slug === hit.slug)) {
-        setNotice(`${hit.label} is already in your list.`);
+        setNotice(hit.label + " is already in your pillbox.");
         return prev;
       }
       if (prev.length >= MAX_ITEMS) {
-        setNotice(`You can compare up to ${MAX_ITEMS} medicines at a time.`);
+        setNotice("You can compare up to " + MAX_ITEMS + " medicines at a time.");
         return prev;
       }
       setNotice(null);
+      playSfx("pill");
       return [
         ...prev,
         {
@@ -115,7 +111,7 @@ function CalculatorInner() {
 
   async function quickAdd(slug: string) {
     try {
-      const r = await fetch(`/api/medicine/${encodeURIComponent(slug)}`);
+      const r = await fetch("/api/medicine/" + encodeURIComponent(slug));
       if (!r.ok) return;
       const hit: SearchHit = await r.json();
       addFromHit(hit);
@@ -125,292 +121,242 @@ function CalculatorInner() {
   }
 
   function updateDose(slug: string, nextVal: number) {
-    const clamped = Math.max(0.25, Math.min(20, Math.round(nextVal * 4) / 4));
+    playSfx("click");
+    const clamped = clampUnitsPerDay(nextVal);
     setItems((prev) =>
       prev.map((it) => (it.slug === slug ? { ...it, unitsPerDay: clamped } : it))
     );
   }
 
   function removeItem(slug: string) {
+    playSfx("click");
     setItems((prev) => prev.filter((it) => it.slug !== slug));
     setNotice(null);
   }
 
   function clearAll() {
+    playSfx("click");
     setItems([]);
     setNotice(null);
   }
 
-  const monthlyCurrent = items.reduce(
-    (sum, it) => sum + it.pricePerUnit * it.unitsPerDay * 30,
-    0
+  const stats = calculatePortfolioSavings(items, 365);
+  const ntiList = Array.from(
+    new Set(items.flatMap((it) => (it.isNti ? it.ntiMolecules : [])))
   );
-  const monthlyJan = items.reduce((sum, it) => {
-    const effPrice =
-      it.janPricePerUnit != null && it.janPricePerUnit < it.pricePerUnit
-        ? it.janPricePerUnit
-        : it.pricePerUnit;
-    return sum + effPrice * it.unitsPerDay * 30;
-  }, 0);
-  const monthlySaved = Math.max(0, monthlyCurrent - monthlyJan);
-  const yearlySaved = monthlySaved * 12;
-  const yearlyCurrent = monthlyCurrent * 12;
-  const yearlyJan = monthlyJan * 12;
-  const totalPct =
-    monthlyCurrent > 0 ? Math.round((monthlySaved / monthlyCurrent) * 100) : 0;
-
-  const allNtiMolecules = [
-    ...new Set(items.filter((i) => i.isNti).flatMap((i) => i.ntiMolecules)),
-  ];
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-      <div className="flex items-center justify-between gap-2 border-b border-[#6bff8e]/15 pb-4">
+    <main className="film-wipe-enter mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
+        <div>
+          <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
+            3D Weekly Pillbox · Family Prescription Calculator
+          </div>
+          <h1 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-tight text-[var(--ink-primary)] sm:text-4xl">
+            My Medicines Pillbox
+          </h1>
+        </div>
         <Link
           href="/"
-          className="font-mono-tech text-xs font-medium uppercase tracking-wider text-[#9bb5a5] transition hover:text-[#6bff8e]"
+          className="font-mono-tech text-xs font-medium uppercase tracking-wider text-[var(--ink-secondary)] transition hover:text-[var(--phosphor)]"
         >
-          ← Scanner Home
+          ← Back to Scanner
         </Link>
-        {items.length > 0 && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#769282] transition hover:text-[#ff5c5c]"
-          >
-            Clear ledger
-          </button>
-        )}
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-12 md:items-center">
-        <div className="md:col-span-7">
-          <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
-            Family Prescription Ledger · Local Only
-          </div>
-          <h1 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-tight text-[#edf5ef] sm:text-5xl">
-            My Medicines
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#9bb5a5]">
-            Add up to {MAX_ITEMS} regular medicines your household takes to calculate 30-day and
-            annual price differences at Jan Aushadhi. Stored locally on your device — no login.
-          </p>
-        </div>
-        <div className="md:col-span-5">
-          <BlisterProp3D />
-        </div>
-      </div>
+      {/* Interactive 3D Weekly Pillbox Organizer */}
+      <section className="mt-6">
+        <Pillbox3D
+          items={items.map((it) => ({ slug: it.slug, name: it.name, unitsPerDay: it.unitsPerDay }))}
+          yearlySaved={stats.yearlySaved}
+        />
+      </section>
 
-      {/* Add medicine combobox */}
-      <div className="mt-6 border border-[#6bff8e]/20 bg-[#0a120e] p-4 sm:p-5">
-        <div className="font-mono-tech mb-2.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-widest text-[#769282]">
-          <span>ADD MEDICINE TO LEDGER</span>
-          <span className="text-[#6bff8e]">
-            {items.length}/{MAX_ITEMS} SLOTS
-          </span>
+      {/* Search & Quick Add */}
+      <section className="mt-5 border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5">
+        <div className="font-mono-tech mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+          Drop a medicine into your weekly organizer
         </div>
         <SearchCombobox
           variant="inline"
-          label="Search to add a medicine to your savings calculator"
-          placeholder="Search brand or salt (e.g. Telma 40, Glycomet 500, Pan 40)…"
+          placeholder="Search any brand to add: Telma 40, Pan 40, Dolo 650…"
           onSelect={addFromHit}
           clearOnSelect
         />
-        {notice && (
-          <p className="font-mono-tech mt-2.5 text-xs font-medium text-[#ffb547]">{notice}</p>
-        )}
-
-        <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="font-mono-tech mr-1 text-[11px] uppercase tracking-wider text-[#769282]">
-            Quick add:
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="font-mono-tech mr-1 text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+            QUICK DROP:
           </span>
           {QUICK_ADD.map((q) => (
             <button
               key={q.slug}
               type="button"
               onClick={() => quickAdd(q.slug)}
-              className="font-mono-tech border border-[#6bff8e]/20 bg-[#0e1812] px-2.5 py-1 text-xs text-[#9bb5a5] transition hover:border-[#6bff8e] hover:text-[#6bff8e]"
+              className="font-mono-tech border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]"
             >
               + {q.label}
             </button>
           ))}
         </div>
-      </div>
+        {notice && (
+          <p role="status" className="font-mono-tech mt-2.5 text-xs text-[var(--thermal)]">
+            {notice}
+          </p>
+        )}
+      </section>
 
-      {/* Totals summary stage with 3D comparison gauge */}
+      {ntiList.length > 0 && (
+        <div className="mt-5">
+          <NtiCaution molecules={ntiList} />
+        </div>
+      )}
+
+      {/* Totals Readout + Share Card */}
       {items.length > 0 && (
-        <section
-          aria-label="Estimated savings summary"
-          className="reticle-box mt-6 grid grid-cols-1 gap-6 border border-[#6bff8e]/35 bg-[#0a140f] p-5 sm:p-6 md:grid-cols-12 md:items-center"
-        >
-          <div className="md:col-span-7">
-            <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
-              Estimated Monthly Rescue · Jan Aushadhi
+        <section className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-12">
+          <div className="reticle-box border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 md:col-span-6">
+            <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
+              Estimated Yearly Savings
             </div>
-            <div className="font-mono-tech mt-2 text-4xl font-bold tabular-nums tracking-tight text-[#6bff8e] sm:text-5xl">
-              <CountUp value={monthlySaved} />
-              <span className="text-lg font-medium text-[#9bb5a5]">/month</span>
+            <div className="font-mono-tech mt-2 text-4xl font-bold tabular-nums tracking-tight text-[var(--phosphor)] sm:text-5xl">
+              <CountUp value={Math.round(stats.yearlySaved)} prefix="₹" decimals={0} />
+              <span className="text-base font-normal text-[var(--ink-secondary)]">/yr</span>
             </div>
-            <div className="font-mono-tech mt-1 text-sm font-semibold text-[#edf5ef]">
-              {inr(yearlySaved)} / YEAR · {totalPct}% LOWER OVERALL
-            </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[#6bff8e]/15 pt-4">
+            <div className="font-mono-tech mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs">
               <div>
-                <div className="font-mono-tech text-[10px] uppercase tracking-wider text-[#ffb547]">
-                  Current Branded Cost
-                </div>
-                <div className="font-mono-tech mt-0.5 text-xl font-bold tabular-nums text-[#ffb547]">
-                  {inr(monthlyCurrent)}
-                  <span className="text-xs font-normal text-[#9bb5a5]">/mo</span>
-                </div>
-                <div className="font-mono-tech text-[11px] text-[#769282]">
-                  {inr(yearlyCurrent)}/yr
+                <div className="text-[10px] uppercase text-[var(--ink-muted)]">Monthly Saved</div>
+                <div className="mt-0.5 font-bold tabular-nums text-[var(--phosphor)]">
+                  {formatInrWhole(stats.monthlySaved)}
                 </div>
               </div>
               <div>
-                <div className="font-mono-tech text-[10px] uppercase tracking-wider text-[#6bff8e]">
-                  With Jan Aushadhi
+                <div className="text-[10px] uppercase text-[var(--ink-muted)]">Branded / Yr</div>
+                <div className="mt-0.5 font-bold tabular-nums text-[var(--thermal)]">
+                  {formatInrWhole(stats.yearlyBrand)}
                 </div>
-                <div className="font-mono-tech mt-0.5 text-xl font-bold tabular-nums text-[#6bff8e]">
-                  {inr(monthlyJan)}
-                  <span className="text-xs font-normal text-[#9bb5a5]">/mo</span>
-                </div>
-                <div className="font-mono-tech text-[11px] text-[#769282]">
-                  {inr(yearlyJan)}/yr
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-[var(--ink-muted)]">Jan Aushadhi / Yr</div>
+                <div className="mt-0.5 font-bold tabular-nums text-[var(--ink-primary)]">
+                  {formatInrWhole(stats.yearlyGeneric)}
                 </div>
               </div>
             </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+              Estimate based on 365 days/year at your entered daily doses using current PMBJP &amp; branded reference MRPs.
+            </p>
           </div>
 
-          <div className="md:col-span-5">
-            <SavingsGauge3D
-              brandValue={monthlyCurrent}
-              genericValue={monthlyJan}
-              brandLabel={`BRAND ${inr(monthlyCurrent)}/MO`}
-              genericLabel={`PMBJP ${inr(monthlyJan)}/MO`}
-              heightClass="h-[180px]"
+          <div className="md:col-span-6">
+            <ShareSavingsCard
+              yearlySaved={stats.yearlySaved}
+              savingsPct={stats.savingsPct}
+              medicineCount={items.length}
+              brandYearly={stats.yearlyBrand}
             />
           </div>
         </section>
       )}
 
-      {allNtiMolecules.length > 0 && (
-        <div className="mt-5">
-          <NtiCaution molecules={allNtiMolecules} />
-        </div>
-      )}
-
-      {/* Per-item breakdown ledger */}
+      {/* Prescription Ledger */}
       {items.length > 0 ? (
-        <section className="mt-6" aria-label="Medicine breakdown">
-          <div className="font-mono-tech border-b border-[#6bff8e]/20 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9bb5a5]">
-            Prescription Line Items ({items.length})
+        <section className="mt-6">
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2">
+            <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
+              Pillbox Ledger ({items.length}/{MAX_ITEMS})
+            </span>
+            <button
+              type="button"
+              onClick={clearAll}
+              className="font-mono-tech text-[11px] uppercase tracking-wider text-[var(--ink-muted)] transition hover:text-[var(--alert)]"
+            >
+              Clear all
+            </button>
           </div>
-          <div className="divide-y divide-[#6bff8e]/15 border-b border-[#6bff8e]/15">
+
+          <div className="divide-y divide-[var(--border-hairline)] border-b border-[var(--border-hairline)]">
             {items.map((it) => {
               const moNow = it.pricePerUnit * it.unitsPerDay * 30;
-              const hasCheaperJan =
-                it.janPricePerUnit != null && it.janPricePerUnit < it.pricePerUnit;
-              const moJan =
-                (hasCheaperJan ? it.janPricePerUnit! : it.pricePerUnit) * it.unitsPerDay * 30;
-              const moSave = Math.max(0, moNow - moJan);
-
+              const effJan =
+                it.janPricePerUnit != null && it.janPricePerUnit < it.pricePerUnit
+                  ? it.janPricePerUnit
+                  : it.pricePerUnit;
+              const moSave = Math.max(0, moNow - effJan * it.unitsPerDay * 30);
               return (
                 <div
                   key={it.slug}
-                  className="flex flex-col gap-4 bg-[#090f0c] px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-wrap items-center justify-between gap-4 bg-[var(--bg-surface)] px-4 py-3.5 transition hover:bg-[var(--bg-hover)]"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2">
                       <Link
                         href={it.href}
-                        className="font-display text-base font-bold text-[#edf5ef] transition hover:text-[#6bff8e]"
+                        className="truncate font-display text-sm font-bold text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
                       >
                         {it.name}
                       </Link>
                       {it.isNti && (
-                        <span className="font-mono-tech border border-[#ffb547]/50 bg-[#ffb547]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#ffb547]">
+                        <span className="font-mono-tech border border-[var(--thermal)]/50 bg-[var(--thermal-soft)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--thermal)]">
                           NTI
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-[#769282]">{it.saltComposition}</p>
-                    <p className="font-mono-tech mt-1 text-xs text-[#9bb5a5]">
-                      Branded {inrExact(it.pricePerUnit)}/{it.unitLabel}
-                      {hasCheaperJan ? (
-                        <>
-                          {" "}
-                          →{" "}
-                          <span className="font-bold text-[#6bff8e]">
-                            Jan Aushadhi {inrExact(it.janPricePerUnit!)}/{it.unitLabel}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-[#769282]"> · No cheaper PMBJP match</span>
-                      )}
+                    <p className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">
+                      {it.saltComposition}
+                    </p>
+                    <p className="font-mono-tech mt-1 text-[11px] text-[var(--ink-muted)]">
+                      Brand {inrExact(it.pricePerUnit)}/{it.unitLabel}
+                      {it.janPricePerUnit != null
+                        ? " · PMBJP " + inrExact(it.janPricePerUnit) + "/" + it.unitLabel
+                        : " · No exact PMBJP match"}
                     </p>
                   </div>
 
-                  {/* Dose stepper + monthly savings */}
-                  <div className="flex items-center justify-between gap-2.5 sm:justify-end sm:gap-4">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono-tech mr-1 text-[10px] uppercase tracking-wider text-[#769282]">
-                        {it.unitLabel}s/day
-                      </span>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-0.5">
                       <button
                         type="button"
-                        aria-label={`Decrease daily dose for ${it.name}`}
-                        onClick={() => updateDose(it.slug, it.unitsPerDay - 1)}
-                        className="font-mono-tech h-8 w-8 border border-[#6bff8e]/25 bg-[#0e1812] text-sm font-bold text-[#edf5ef] transition hover:border-[#6bff8e] hover:text-[#6bff8e]"
+                        aria-label={"Decrease daily dose for " + it.name}
+                        onClick={() => updateDose(it.slug, it.unitsPerDay - 0.5)}
+                        className="font-mono-tech h-7 w-7 text-sm font-bold text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
                       >
                         −
                       </button>
-                      <input
-                        type="number"
-                        aria-label={`Daily dose for ${it.name}`}
-                        min={0.25}
-                        max={20}
-                        step={0.5}
-                        value={it.unitsPerDay}
-                        onChange={(e) => {
-                          const v = parseFloat(e.target.value);
-                          if (!Number.isNaN(v)) updateDose(it.slug, v);
-                        }}
-                        className="font-mono-tech h-8 w-14 border border-[#6bff8e]/25 bg-[#070b09] text-center text-xs font-bold tabular-nums text-[#edf5ef] focus:border-[#6bff8e] focus:outline-none"
-                      />
+                      <span className="font-mono-tech min-w-[3.4rem] text-center text-xs font-bold tabular-nums text-[var(--ink-primary)]">
+                        {it.unitsPerDay}/day
+                      </span>
                       <button
                         type="button"
-                        aria-label={`Increase daily dose for ${it.name}`}
-                        onClick={() => updateDose(it.slug, it.unitsPerDay + 1)}
-                        className="font-mono-tech h-8 w-8 border border-[#6bff8e]/25 bg-[#0e1812] text-sm font-bold text-[#edf5ef] transition hover:border-[#6bff8e] hover:text-[#6bff8e]"
+                        aria-label={"Increase daily dose for " + it.name}
+                        onClick={() => updateDose(it.slug, it.unitsPerDay + 0.5)}
+                        className="font-mono-tech h-7 w-7 text-sm font-bold text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
                       >
                         +
                       </button>
                     </div>
 
-                    <div className="min-w-[74px] text-right">
+                    <div className="min-w-[5.5rem] text-right">
                       {moSave > 0 ? (
                         <>
-                          <div className="font-mono-tech text-sm font-bold tabular-nums text-[#6bff8e]">
-                            Save {inr(moSave)}
+                          <div className="font-mono-tech text-sm font-bold tabular-nums text-[var(--phosphor)]">
+                            Save {formatInrWhole(moSave)}
                           </div>
-                          <div className="font-mono-tech text-[10px] uppercase text-[#769282]">
+                          <div className="font-mono-tech text-[10px] uppercase text-[var(--ink-muted)]">
                             per month
                           </div>
                         </>
                       ) : (
-                        <div className="font-mono-tech text-xs tabular-nums text-[#9bb5a5]">
-                          {inr(moNow)}/mo
+                        <div className="font-mono-tech text-xs tabular-nums text-[var(--ink-secondary)]">
+                          {formatInrWhole(moNow)}/mo
                         </div>
                       )}
                     </div>
 
                     <button
                       type="button"
-                      aria-label={`Remove ${it.name}`}
+                      aria-label={"Remove " + it.name}
                       onClick={() => removeItem(it.slug)}
-                      className="font-mono-tech border border-[#6bff8e]/15 px-2 py-1 text-[11px] text-[#769282] transition hover:border-[#ff5c5c]/50 hover:text-[#ff5c5c]"
+                      className="font-mono-tech border border-[var(--border-hairline)] px-2 py-1 text-[11px] text-[var(--ink-muted)] transition hover:border-[var(--alert)] hover:text-[var(--alert)]"
                     >
                       RM
                     </button>
@@ -421,12 +367,12 @@ function CalculatorInner() {
           </div>
         </section>
       ) : (
-        <div className="mt-6 border border-dashed border-[#6bff8e]/25 bg-[#09100c] px-5 py-10 text-center">
-          <p className="font-display text-base font-bold text-[#edf5ef]">
-            Your prescription ledger is empty
+        <div className="mt-6 border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-10 text-center">
+          <p className="font-display text-base font-bold text-[var(--ink-primary)]">
+            Your weekly pillbox is empty
           </p>
-          <p className="mt-1 text-xs text-[#9bb5a5]">
-            Search above or tap any Quick Add medicine to compute monthly and yearly savings.
+          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+            Search above or tap any Quick Drop medicine to watch pills drop into the 3D organizer and stack your yearly savings.
           </p>
         </div>
       )}
@@ -443,8 +389,8 @@ export default function CalculatorPage() {
     <Suspense
       fallback={
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
-          <div className="h-10 w-64 animate-pulse bg-[#121e18]" />
-          <div className="mt-6 h-48 animate-pulse border border-[#6bff8e]/15 bg-[#0a120e]" />
+          <div className="h-10 w-64 animate-pulse bg-[var(--bg-panel)]" />
+          <div className="mt-6 h-56 animate-pulse border border-[var(--border-hairline)] bg-[var(--bg-surface)]" />
         </main>
       }
     >

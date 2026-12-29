@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getMedicine } from "@/lib/drugs";
 import MoleculeSection from "@/components/molecules";
 import CountUp from "@/components/count-up";
-import SavingsGauge3D from "@/components/savings-gauge-3d";
+import MedicineYearlyEstimator from "@/components/medicine-yearly-estimator";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
 
 export const dynamic = "force-dynamic";
@@ -45,18 +45,18 @@ export default async function MedicinePage({
   });
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+    <main className="film-wipe-enter mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
       {/* Top utility strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#6bff8e]/15 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
         <Link
           href="/"
-          className="font-mono-tech inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[#9bb5a5] transition hover:text-[#6bff8e]"
+          className="font-mono-tech inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[var(--ink-secondary)] transition hover:text-[var(--phosphor)]"
         >
           ← Scan another medicine
         </Link>
         <Link
           href={`/calculator?add=${encodeURIComponent(med.slug)}`}
-          className="font-mono-tech inline-flex items-center gap-1.5 border border-[#6bff8e] bg-[#6bff8e] px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-[#041209] transition hover:bg-[#93ffad]"
+          className="font-mono-tech inline-flex items-center gap-1.5 border border-[var(--phosphor)] bg-[var(--phosphor)] px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--phosphor-ink)] transition hover:bg-[var(--phosphor-hover)]"
         >
           + Add to My Medicines
         </Link>
@@ -69,40 +69,40 @@ export default async function MedicinePage({
       )}
 
       {/* Split Poster-Scale Branded Readout */}
-      <section className="mt-6 grid grid-cols-1 gap-6 border-b border-[#6bff8e]/15 pb-7 md:grid-cols-12 md:items-end">
+      <section className="mt-6 grid grid-cols-1 gap-6 border-b border-[var(--border-hairline)] pb-7 md:grid-cols-12 md:items-end">
         <div className="md:col-span-8">
           <div className="font-mono-tech flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-wider">
-            <span className="border border-[#ffb547]/50 bg-[#ffb547]/15 px-2 py-0.5 font-bold text-[#ffb547]">
+            <span className="border border-[var(--thermal)]/50 bg-[var(--thermal-soft)] px-2 py-0.5 font-bold text-[var(--thermal)]">
               BRANDED SKU
             </span>
-            <span className="border border-[#6bff8e]/20 bg-[#0d1511] px-2 py-0.5 text-[#9bb5a5]">
+            <span className="border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2 py-0.5 text-[var(--ink-secondary)]">
               {FORM_LABEL[med.dosageForm] ?? med.dosageForm}
             </span>
-            <span className="border border-[#6bff8e]/20 bg-[#0d1511] px-2 py-0.5 text-[#9bb5a5]">
+            <span className="border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2 py-0.5 text-[var(--ink-secondary)]">
               {RELEASE_LABEL[med.releaseType] ?? med.releaseType}
             </span>
           </div>
 
-          <h1 className="font-display mt-3 text-3xl font-extrabold uppercase leading-[0.98] tracking-tight text-[#edf5ef] sm:text-5xl">
+          <h1 className="font-display mt-3 text-3xl font-extrabold uppercase leading-[0.98] tracking-tight text-[var(--ink-primary)] sm:text-5xl">
             {med.name}
           </h1>
 
-          <p className="mt-3 text-sm text-[#9bb5a5]">
+          <p className="mt-3 text-sm text-[var(--ink-secondary)]">
             Active salt:{" "}
-            <span className="font-semibold text-[#edf5ef]">{med.saltComposition}</span>
+            <span className="font-semibold text-[var(--ink-primary)]">{med.saltComposition}</span>
           </p>
-          <p className="font-mono-tech mt-1 text-xs text-[#769282]">{med.manufacturer}</p>
+          <p className="font-mono-tech mt-1 text-xs text-[var(--ink-muted)]">{med.manufacturer}</p>
         </div>
 
-        <div className="border-t border-[#6bff8e]/15 pt-4 md:col-span-4 md:border-t-0 md:border-l md:pt-0 md:pl-6 md:text-right">
-          <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#ffb547]">
+        <div className="border-t border-[var(--border-hairline)] pt-4 md:col-span-4 md:border-t-0 md:border-l md:pt-0 md:pl-6 md:text-right">
+          <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[var(--thermal)]">
             Branded Reference MRP
           </div>
-          <div className="font-mono-tech mt-1 text-3xl font-bold tabular-nums tracking-tight text-[#ffb547] sm:text-4xl">
+          <div className="font-mono-tech mt-1 text-3xl font-bold tabular-nums tracking-tight text-[var(--thermal)] sm:text-4xl">
             {inr(med.pricePerUnit)}
-            <span className="text-sm font-normal text-[#9bb5a5]">/{med.unitLabel}</span>
+            <span className="text-sm font-normal text-[var(--ink-secondary)]">/{med.unitLabel}</span>
           </div>
-          <div className="font-mono-tech mt-1 text-xs text-[#769282]">
+          <div className="font-mono-tech mt-1 text-xs text-[var(--ink-muted)]">
             MRP {inr(med.mrp)} · {med.packSizeLabel}
           </div>
         </div>
@@ -110,27 +110,27 @@ export default async function MedicinePage({
 
       {/* Spectral Savings Dissection Stage with 3D Comparison Gauge */}
       {bestJan ? (
-        <section className="reticle-box mt-6 grid grid-cols-1 gap-6 border border-[#6bff8e]/30 bg-[#0a130e] p-5 sm:p-6 md:grid-cols-12 md:items-center">
+        <section className="reticle-box mt-6 grid grid-cols-1 gap-6 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-6 md:grid-cols-12 md:items-center">
           <div className="md:col-span-7">
-            <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+            <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
               Same-Molecule Jan Aushadhi Delta
             </div>
             {bestJan.savingsPerUnit > 0 ? (
               <>
-                <div className="font-mono-tech mt-2 text-4xl font-bold tabular-nums tracking-tight text-[#6bff8e] sm:text-6xl">
+                <div className="font-mono-tech mt-2 text-4xl font-bold tabular-nums tracking-tight text-[var(--phosphor)] sm:text-6xl">
                   <CountUp value={bestJan.savingsPerUnit} />
-                  <span className="text-xl font-medium text-[#9bb5a5] sm:text-2xl">
+                  <span className="text-xl font-medium text-[var(--ink-secondary)] sm:text-2xl">
                     /{med.unitLabel}
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-[#9bb5a5]">
-                  <span className="font-bold text-[#edf5ef]">
+                <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+                  <span className="font-bold text-[var(--ink-primary)]">
                     {bestJan.savingsPct}% lower per {med.unitLabel}
                   </span>{" "}
                   with{" "}
                   <Link
                     href={`/generic/${bestJan.code}`}
-                    className="font-semibold text-[#6bff8e] underline underline-offset-4 hover:text-[#93ffad]"
+                    className="font-semibold text-[var(--phosphor)] underline underline-offset-4 hover:text-[var(--phosphor-hover)]"
                   >
                     {bestJan.product}
                   </Link>{" "}
@@ -138,9 +138,9 @@ export default async function MedicinePage({
                 </p>
               </>
             ) : (
-              <p className="mt-2 text-sm font-medium text-[#edf5ef]">
+              <p className="mt-2 text-sm font-medium text-[var(--ink-primary)]">
                 Jan Aushadhi equivalent ({bestJan.product}) is listed at{" "}
-                <span className="font-mono-tech font-bold text-[#6bff8e]">
+                <span className="font-mono-tech font-bold text-[var(--phosphor)]">
                   {inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}
                 </span>
                 .
@@ -148,53 +148,79 @@ export default async function MedicinePage({
             )}
           </div>
 
-          <div className="md:col-span-5">
-            <SavingsGauge3D
-              brandValue={med.pricePerUnit}
-              genericValue={bestJan.pricePerUnit}
-              brandLabel={`BRAND ${inr(med.pricePerUnit)}`}
-              genericLabel={`PMBJP ${inr(bestJan.pricePerUnit)}`}
-            />
+          <div className="md:col-span-5 flex flex-col justify-center gap-2 border-t border-[var(--border-hairline)] pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+            <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+              Unit Cost Comparison
+            </div>
+            <div className="space-y-2">
+              <div>
+                <div className="font-mono-tech flex justify-between text-xs">
+                  <span className="text-[var(--thermal)]">BRANDED</span>
+                  <span className="font-bold tabular-nums text-[var(--thermal)]">{inr(med.pricePerUnit)}/{med.unitLabel}</span>
+                </div>
+                <div className="mt-1 h-2 w-full bg-[var(--thermal)]" />
+              </div>
+              <div>
+                <div className="font-mono-tech flex justify-between text-xs">
+                  <span className="text-[var(--phosphor)]">JAN AUSHADHI</span>
+                  <span className="font-bold tabular-nums text-[var(--phosphor)]">{inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}</span>
+                </div>
+                <div className="mt-1 h-2 w-full bg-[var(--bg-panel)]">
+                  <div
+                    className="h-full bg-[var(--phosphor)]"
+                    style={{ width: Math.max(8, Math.min(100, Math.round((bestJan.pricePerUnit / Math.max(0.01, med.pricePerUnit)) * 100))) + "%" }}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       ) : (
-        <section className="mt-6 border border-[#6bff8e]/15 bg-[#0a120e] px-5 py-5 text-sm text-[#9bb5a5]">
+        <section className="mt-6 border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-5 text-sm text-[var(--ink-secondary)]">
           No exact Jan Aushadhi (PMBJP) match found for this exact strength, dosage form, and
           release profile.
           {med.cheaperBrands.length > 0 && " See same-composition branded options below."}
         </section>
       )}
 
+      {bestJan && (
+        <MedicineYearlyEstimator
+          brandPricePerUnit={med.pricePerUnit}
+          genericPricePerUnit={bestJan.pricePerUnit}
+          unitLabel={med.unitLabel}
+        />
+      )}
+
       {/* Jan Aushadhi (PMBJP) Equivalents Ledger */}
       {med.janMatches.length > 0 && (
         <section className="mt-8">
-          <div className="font-mono-tech border-b border-[#6bff8e]/20 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+          <div className="font-mono-tech border-b border-[var(--border-hairline)] pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
             Official Jan Aushadhi (PMBJP) Match{med.janMatches.length > 1 ? "es" : ""}
           </div>
-          <ul className="divide-y divide-[#6bff8e]/15 border-b border-[#6bff8e]/15">
+          <ul className="divide-y divide-[var(--border-hairline)] border-b border-[var(--border-hairline)]">
             {med.janMatches.map((j) => (
               <li
                 key={j.code}
-                className="flex flex-wrap items-center justify-between gap-4 bg-[#0b1510] px-4 py-4 transition hover:bg-[#102018]"
+                className="flex flex-wrap items-center justify-between gap-4 bg-[var(--bg-surface)] px-4 py-4 transition hover:bg-[var(--bg-hover)]"
               >
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/generic/${j.code}`}
-                    className="font-display text-base font-bold text-[#edf5ef] transition hover:text-[#6bff8e]"
+                    className="font-display text-base font-bold text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
                   >
                     {j.product}
                   </Link>
-                  <p className="font-mono-tech mt-1 text-xs text-[#769282]">
+                  <p className="font-mono-tech mt-1 text-xs text-[var(--ink-muted)]">
                     PMBJP #{j.code} · {j.unit} · PACK MRP {inr(j.mrp)}
                   </p>
                 </div>
                 <div className="text-right">
-                  <div className="font-mono-tech text-xl font-bold tabular-nums text-[#6bff8e]">
+                  <div className="font-mono-tech text-xl font-bold tabular-nums text-[var(--phosphor)]">
                     {inr(j.pricePerUnit)}
-                    <span className="text-xs font-normal text-[#9bb5a5]">/{j.unitLabel}</span>
+                    <span className="text-xs font-normal text-[var(--ink-secondary)]">/{j.unitLabel}</span>
                   </div>
                   {j.savingsPct > 0 && (
-                    <span className="font-mono-tech mt-1 inline-block border border-[#6bff8e]/50 bg-[#6bff8e]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#6bff8e]">
+                    <span className="font-mono-tech mt-1 inline-block border border-[var(--border-strong)] bg-[var(--phosphor-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--phosphor)]">
                       {j.savingsPct}% LOWER
                     </span>
                   )}
@@ -208,10 +234,10 @@ export default async function MedicinePage({
       {/* Cheapest Same-Composition Branded Alternatives */}
       {med.cheaperBrands.length > 0 && (
         <section className="mt-8">
-          <div className="font-mono-tech border-b border-[#6bff8e]/15 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9bb5a5]">
+          <div className="font-mono-tech border-b border-[var(--border-hairline)] pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
             Cheapest Same-Composition Branded Alternatives
           </div>
-          <ul className="divide-y divide-[#6bff8e]/10 border-b border-[#6bff8e]/15">
+          <ul className="divide-y divide-[var(--border-hairline)] border-b border-[var(--border-hairline)]">
             {med.cheaperBrands.map((alt) => {
               const barPct =
                 med.pricePerUnit > 0
@@ -220,29 +246,29 @@ export default async function MedicinePage({
               return (
                 <li
                   key={alt.slug}
-                  className="flex flex-wrap items-center justify-between gap-4 px-2 py-3.5 transition hover:bg-[#0d1611]"
+                  className="flex flex-wrap items-center justify-between gap-4 px-2 py-3.5 transition hover:bg-[var(--bg-hover)]"
                 >
                   <div className="min-w-0 flex-1">
                     <Link
                       href={`/medicine/${alt.slug}`}
-                      className="font-display text-sm font-bold text-[#edf5ef] transition hover:text-[#6bff8e]"
+                      className="font-display text-sm font-bold text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
                     >
                       {alt.name}
                     </Link>
-                    <p className="truncate text-xs text-[#769282]">
+                    <p className="truncate text-xs text-[var(--ink-muted)]">
                       {alt.manufacturer} · {alt.packSizeLabel} (MRP {inr(alt.mrp)})
                     </p>
-                    <div className="mt-1.5 h-1 w-full max-w-xs bg-[#15221b]">
-                      <div className="h-full bg-[#9bb5a5]/65" style={{ width: `${barPct}%` }} />
+                    <div className="mt-1.5 h-1 w-full max-w-xs bg-[var(--bg-panel)]">
+                      <div className="h-full bg-[var(--ink-secondary)]/65" style={{ width: `${barPct}%` }} />
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-mono-tech text-base font-bold tabular-nums text-[#edf5ef]">
+                    <div className="font-mono-tech text-base font-bold tabular-nums text-[var(--ink-primary)]">
                       {inr(alt.pricePerUnit)}
-                      <span className="text-xs font-normal text-[#769282]">/{alt.unitLabel}</span>
+                      <span className="text-xs font-normal text-[var(--ink-muted)]">/{alt.unitLabel}</span>
                     </div>
                     {alt.savingsPct > 0 && (
-                      <div className="font-mono-tech text-[11px] font-semibold text-[#6bff8e]">
+                      <div className="font-mono-tech text-[11px] font-semibold text-[var(--phosphor)]">
                         -{alt.savingsPct}%
                       </div>
                     )}
@@ -260,7 +286,7 @@ export default async function MedicinePage({
       </div>
 
       {/* Provenance & Disclaimer */}
-      <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#6bff8e]/15 pt-4 text-[11px] text-[#769282]">
+      <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4 text-[11px] text-[var(--ink-muted)]">
         <span>SOURCES: PMBJP (PMBI.CO.IN) &amp; INDIAN MEDICINE DATASET</span>
         <span>UPDATED: {updatedDate}</span>
       </div>
