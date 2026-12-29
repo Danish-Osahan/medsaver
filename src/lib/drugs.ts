@@ -1,4 +1,5 @@
 // DB-backed data layer for MedSaver: wide brand catalog (246k+), PMBJP generics, and curated drugs.
+import { searchCuratedBrands, getCuratedBrand } from "@/lib/curated-brands";
 import { and, asc, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { db, hasDatabase } from "@/lib/db";
 import {
@@ -120,6 +121,9 @@ const QUERY_SPELLING_FIXES: [RegExp, string][] = [
   [/\batorvastin\b/gi, "atorvastatin"],
   [/\brosuvastin\b/gi, "rosuvastatin"],
   [/\blevothyroxine\b/gi, "thyroxine"],
+  [/\bthyorox\b/gi, "thyrox"],
+  [/\btiopova\b/gi, "tiova"],
+  [/\bsalinose\b/gi, "saline nasal"],
 ];
 
 function cleanSearchQuery(raw: string): { normalized: string; core: string } {
@@ -178,6 +182,8 @@ export async function getAllSlugs(): Promise<string[]> {
 }
 
 export async function getMedicine(slug: string): Promise<MedicineDetail | undefined> {
+  const curated = getCuratedBrand(slug);
+  if (curated) return curatedMedicine(curated);
   if (!hasDatabase) return undefined;
   const [med] = await db
     .select()
@@ -488,6 +494,25 @@ export async function searchDrugs(query: string): Promise<SearchHit[]> {
     }
   }
 
+  for (const b of searchCuratedBrands(core)) {
+    const href = "/medicine/" + b.slug;
+    if (seen.has(href)) continue;
+    seen.add(href);
+    candidates.push({
+      href,
+      slug: b.slug,
+      label: b.name,
+      sub: b.composition + " · " + b.manufacturer,
+      tag: b.mrpPerUnit == null ? "MRP not listed" : "₹" + b.mrpPerUnit.toFixed(2) + "/" + b.unitLabel,
+      pricePerUnit: b.mrpPerUnit ?? undefined,
+      unitLabel: b.unitLabel,
+      saltComposition: b.composition,
+      packSizeLabel: b.pack,
+      rank: 0.5,
+      score: 1,
+    });
+  }
+
   candidates.sort((a, b) => a.rank - b.rank || b.score - a.score);
   return candidates.slice(0, 12).map((c) => {
     const hit: SearchHit = {
@@ -620,4 +645,49 @@ export function computeSavings(drug: Drug): Savings {
   const { amount, pct } = computeUnitSavings(refPu, cheapPu);
   const maxPerUnit = Math.max(0.01, ...drug.brands.map(perUnit));
   return { reference, cheapest, amount, pct, maxPerUnit };
+}
+
+async function curatedMedicine(curated: NonNullable<ReturnType<typeof getCuratedBrand>>): Promise<MedicineDetail> {
+  let janMatches: MedicineDetail["janMatches"] = [];
+  if (curated.janCode && hasDatabase) {
+    const rows = await db
+      .select()
+      .from(janAushadhiProducts)
+      .where(eq(janAushadhiProducts.code, curated.janCode))
+      .limit(1);
+    janMatches = rows.map((j) => ({
+      code: j.code,
+      product: j.product,
+      unit: j.unit,
+      unitCount: j.unitCount,
+      unitLabel: j.unitLabel,
+      mrp: j.mrp,
+      pricePerUnit: j.pricePerUnit,
+      savingsPerUnit: 0,
+      savingsPct: 0,
+      updatedAt: j.updatedAt.toISOString(),
+    }));
+  }
+  return {
+    id: 0,
+    slug: curated.slug,
+    name: curated.name,
+    manufacturer: curated.manufacturer,
+    packSizeLabel: curated.pack,
+    unitCount: 1,
+    unitLabel: curated.unitLabel,
+    mrp: 0,
+    pricePerUnit: curated.mrpPerUnit ?? 0,
+    saltComposition: curated.composition,
+    compositionKey: "",
+    dosageForm: "other",
+    releaseType: "ir",
+    isNti: false,
+    ntiMolecules: [],
+    source: "curated",
+    updatedAt: new Date().toISOString(),
+    cids: [],
+    janMatches,
+    cheaperBrands: [],
+  };
 }

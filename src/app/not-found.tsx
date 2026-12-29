@@ -21,7 +21,7 @@ export default function NotFound() {
         </h1>
 
         <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--ink-secondary)]">
-          The medicine or generic code you requested isn&apos;t in the 246,064-brand PMBJP index.
+          The medicine or generic code you requested isn&apos;t in the MedSaver catalog of 246,064 branded medicines and Jan Aushadhi products.
           Scan another brand or active salt below.
         </p>
 

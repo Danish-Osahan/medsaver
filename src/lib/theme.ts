@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export type ThemeMode = "dark" | "light";
 
@@ -39,23 +39,15 @@ export function applyTheme(theme: ThemeMode, persist = true): void {
   window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: theme }));
 }
 
+function subscribeTheme(onChange: () => void) {
+  window.addEventListener(THEME_CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(THEME_CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
 export function useThemeMode(): ThemeMode {
-  const [theme, setTheme] = useState<ThemeMode>("dark");
-
-  useEffect(() => {
-    const resolved = resolveInitialTheme();
-    if (document.documentElement.dataset.theme !== resolved) {
-      document.documentElement.dataset.theme = resolved;
-      document.documentElement.style.colorScheme = resolved;
-    }
-    setTheme(resolved);
-    const onTheme = (e: Event) => {
-      const detail = (e as CustomEvent<ThemeMode>).detail;
-      setTheme(detail === "light" ? "light" : "dark");
-    };
-    window.addEventListener(THEME_CHANGE_EVENT, onTheme);
-    return () => window.removeEventListener(THEME_CHANGE_EVENT, onTheme);
-  }, []);
-
-  return theme;
+  return useSyncExternalStore(subscribeTheme, readCurrentTheme, () => "dark");
 }

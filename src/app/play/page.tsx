@@ -110,7 +110,7 @@ export default function PlayPage() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {round.options.map((o) => {
+        {(mounted ? round.options : []).map((o) => {
           const isTarget = o.name === round.target.name;
           const isPicked = picked === o.name;
           const state = !picked

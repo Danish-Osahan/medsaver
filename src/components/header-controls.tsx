@@ -1,21 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { applyTheme, useThemeMode } from "@/lib/theme";
 import { getSfxEnabled, playSfx, setSfxEnabled, SFX_CHANGE_EVENT } from "@/lib/sound";
 
+function subscribeSfx(onChange: () => void) {
+  window.addEventListener(SFX_CHANGE_EVENT, onChange);
+  return () => window.removeEventListener(SFX_CHANGE_EVENT, onChange);
+}
+
 export default function HeaderControls() {
   const theme = useThemeMode();
-  const [sfx, setSfx] = useState(false);
-
-  useEffect(() => {
-    setSfx(getSfxEnabled());
-    const onSfx = (e: Event) => {
-      setSfx(Boolean((e as CustomEvent<boolean>).detail));
-    };
-    window.addEventListener(SFX_CHANGE_EVENT, onSfx);
-    return () => window.removeEventListener(SFX_CHANGE_EVENT, onSfx);
-  }, []);
+  const sfx = useSyncExternalStore(subscribeSfx, getSfxEnabled, () => false);
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -26,7 +22,6 @@ export default function HeaderControls() {
   function toggleSfx() {
     const next = !sfx;
     setSfxEnabled(next);
-    setSfx(next);
     if (next) playSfx("toggle");
   }
 

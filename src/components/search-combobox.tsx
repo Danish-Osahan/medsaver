@@ -319,8 +319,8 @@ export default function SearchCombobox({
             )}
             {!loading && hits.length === 0 && (
               <li className="px-4 py-3.5 text-sm text-[var(--ink-secondary)]">
-                No matches for &ldquo;{q.trim()}&rdquo;. Try the active salt name (for example:
-                paracetamol, pantoprazole, telmisartan).
+                Not found — try the salt name for &ldquo;{q.trim()}&rdquo; (for example: paracetamol,
+                pantoprazole, telmisartan).
               </li>
             )}
             {!loading &&

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getMedicine } from "@/lib/drugs";
@@ -14,6 +15,47 @@ import { DoseProvider } from "@/components/dose-context";
 import { loadPriceComparison } from "@/lib/price-compare-queries";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const med = await getMedicine(slug);
+  if (!med) return { title: "Medicine not found" };
+  const jan = med.janMatches[0];
+  const title = med.name + " price vs Jan Aushadhi generic";
+  const priceBit =
+    med.pricePerUnit > 0
+      ? "Branded price " + inr(med.pricePerUnit) + "/" + med.unitLabel
+      : "Branded MRP not listed";
+  const janBit = jan
+    ? "; Jan Aushadhi " + inr(jan.pricePerUnit) + "/" + jan.unitLabel +
+      (med.pricePerUnit > 0 && jan.pricePerUnit < med.pricePerUnit
+        ? " (" + Math.round(((med.pricePerUnit - jan.pricePerUnit) / med.pricePerUnit) * 100) + "% lower)"
+        : "")
+    : ".";
+  const description = med.name + ": " + priceBit + janBit + " Same salt, strength and form. Informational only.";
+  const image = "/api/share-card?medicine=" + encodeURIComponent(med.slug);
+  return {
+    title,
+    description,
+    alternates: { canonical: "/medicine/" + med.slug },
+    openGraph: {
+      title: title + " | MedSaver",
+      description,
+      url: "/medicine/" + med.slug,
+      images: [{ url: image, width: 1200, height: 630, alt: med.name + " price comparison" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: title + " | MedSaver",
+      description,
+      images: [image],
+    },
+  };
+}
 
 const inr = (n: number) => "₹" + n.toFixed(2);
 
@@ -45,6 +87,7 @@ export default async function MedicinePage({
   if (!med) notFound();
 
   const bestJan = med.janMatches[0];
+  const priceUnknown = med.source === "curated" && med.pricePerUnit <= 0;
   const [nppa, classAlternatives, priceComparison] = await Promise.all([
     getNppaCeilingFor(med.compositionKey, med.pricePerUnit, med.unitLabel, med.name),
     getClassAlternatives(med.compositionKey, med.isNti, med.ntiMolecules, med.dosageForm),
@@ -112,7 +155,8 @@ export default async function MedicinePage({
           <span>{med.manufacturer}</span>
         </p>
         <p className="font-mono-tech mt-1.5 text-xs text-[var(--ink-muted)]">
-          Pack MRP {inr(med.mrp)} · {med.packSizeLabel} · {inr(med.pricePerUnit)}/{med.unitLabel}
+          {priceUnknown ? "MRP not listed" : "Pack MRP " + inr(med.mrp)} · {med.packSizeLabel}
+          {!priceUnknown && " · " + inr(med.pricePerUnit) + "/" + med.unitLabel}
         </p>
       </header>
 
@@ -152,14 +196,16 @@ export default async function MedicinePage({
                     Branded price
                   </div>
                   <div className="font-mono-tech mt-3 text-[2.6rem] font-bold leading-none tabular-nums tracking-tight text-[var(--thermal)] sm:text-5xl">
-                    {inr(med.pricePerUnit)}
-                    <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{med.unitLabel}</span>
+                    {priceUnknown ? "Not listed" : inr(med.pricePerUnit)}
+                    {!priceUnknown && (
+                      <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{med.unitLabel}</span>
+                    )}
                   </div>
                   <p className="font-display mt-4 text-base font-bold leading-snug text-[var(--ink-primary)] sm:text-lg">
                     {med.name}
                   </p>
                   <p className="font-mono-tech mt-1 text-xs text-[var(--ink-muted)]">
-                    MRP {inr(med.mrp)} · {med.packSizeLabel}
+                    {priceUnknown ? "MRP not listed" : "MRP " + inr(med.mrp)} · {med.packSizeLabel}
                   </p>
                   <div className="mt-5 h-1.5 w-full bg-[var(--bg-panel)]" aria-hidden="true">
                     <div className="h-full bg-[var(--thermal)]" style={{ width: "100%" }} />
@@ -203,6 +249,10 @@ export default async function MedicinePage({
                       · {bestJan.savingsPct}% lower per {med.unitLabel} with the Jan Aushadhi equivalent
                     </span>
                   </>
+                ) : priceUnknown ? (
+                  <span>
+                    Jan Aushadhi lists {bestJan.product} at {inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}. This brand&apos;s MRP is not listed, so no savings figure is shown.
+                  </span>
                 ) : (
                   <span>
                     The Jan Aushadhi equivalent is listed at {inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}, which is not
@@ -217,8 +267,10 @@ export default async function MedicinePage({
                 Branded price
               </div>
               <div className="font-mono-tech mt-3 text-[2.6rem] font-bold leading-none tabular-nums tracking-tight text-[var(--thermal)] sm:text-5xl">
-                {inr(med.pricePerUnit)}
-                <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{med.unitLabel}</span>
+                {priceUnknown ? "MRP not listed" : inr(med.pricePerUnit)}
+                {!priceUnknown && (
+                  <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{med.unitLabel}</span>
+                )}
               </div>
               <p className="mt-5 text-sm leading-relaxed text-[var(--ink-secondary)]">
                 No exact Jan Aushadhi (PMBJP) match found for this exact strength, dosage form, and
@@ -236,7 +288,7 @@ export default async function MedicinePage({
         </div>
 
         {/* Yearly savings panel: after NPPA on mobile, sticky right column on desktop */}
-        {bestJan && (
+        {bestJan && !priceUnknown && (
           <aside
             aria-labelledby="yearly-savings-heading"
             className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2"
@@ -256,7 +308,7 @@ export default async function MedicinePage({
         {/* Detail sections */}
         <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-2 lg:space-y-16">
           {/* Same medicine, lower price: Jan Aushadhi + same-composition brands in one ranked list */}
-          {priceComparison && (
+          {priceComparison && !priceUnknown && (
             <SameMedicinePrices
               reference={{
                 kind: "brand",

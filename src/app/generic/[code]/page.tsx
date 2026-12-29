@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGeneric, getAllGenericCodes } from "@/lib/drugs";
@@ -12,6 +13,28 @@ import SameMedicinePrices from "@/components/same-medicine-prices";
 import { loadPriceComparison } from "@/lib/price-compare-queries";
 
 export const dynamicParams = true;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  const generic = await getGeneric(code);
+  if (!generic) return { title: "Jan Aushadhi product not found" };
+  const title = generic.product + " — Jan Aushadhi price";
+  const description =
+    "Official PMBJP Jan Aushadhi price for " + generic.product + ": " +
+    inr(generic.mrp / Math.max(1, generic.unitCount)) + "/" + (generic.unitLabel || "unit") +
+    ". Compare branded medicines with the same salt.";
+  return {
+    title,
+    description,
+    alternates: { canonical: "/generic/" + generic.code },
+    openGraph: { title: title + " | MedSaver", description, url: "/generic/" + generic.code },
+    twitter: { card: "summary_large_image", title: title + " | MedSaver", description },
+  };
+}
 
 const inr = (n: number) => "₹" + n.toFixed(2);
 

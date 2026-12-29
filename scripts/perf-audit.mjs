@@ -125,7 +125,6 @@ async function runScenario(browser, profile, route, opts = {}) {
   await installProbes(page);
 
   let jsBytesTransfer = 0;
-  let jsBytesDecoded = 0;
   let jsCount = 0;
   const consoleErrors = [];
 

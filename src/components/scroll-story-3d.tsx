@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { playSfx } from "@/lib/sound";
 
@@ -40,6 +40,16 @@ function buildProgressiveOrder(): number[] {
 function smoothstep(edge0: number, edge1: number, x: number) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+function subscribeReducedMotion(onChange: () => void) {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 const STEPS = [
@@ -99,18 +109,12 @@ export default function ScrollStory3D() {
 
   // React state is only for reduced-motion step clicks and the first-frame placeholder.
   const [stageIdx, setStageIdx] = useState(0);
-  const [reduced, setReduced] = useState(false);
+  const reduced = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const isReduced = mq.matches;
-    setReduced(isReduced);
-    if (isReduced) {
-      setStageIdx(3);
-      return;
-    }
+    if (reduced) return;
 
     let cancelled = false;
     let preloadStarted = false;
@@ -409,7 +413,7 @@ export default function ScrollStory3D() {
         frames[i] = null;
       }
     };
-  }, []);
+  }, [reduced]);
 
   const jumpToStep = (idx: number) => {
     playSfx("click");
@@ -573,7 +577,7 @@ export default function ScrollStory3D() {
           {/* 4-Step Story Beats (clickable to jump to any beat) */}
           <div className="flex flex-col gap-2.5 lg:col-span-5">
             {STEPS.map((s, idx) => {
-              const isActive = reduced && idx === stageIdx;
+              const isActive = reduced && idx === (stageIdx === 0 ? 3 : stageIdx);
               return (
                 <button
                   key={s.id}
@@ -600,7 +604,7 @@ export default function ScrollStory3D() {
                           : "text-[var(--phosphor)]"
                       }
                     >
-                      {s.id} // {s.tag}
+                      {s.id}{" // "}{s.tag}
                     </span>
                     {reduced ? (
                       isActive && <span className="text-[var(--phosphor)]">VIEWING</span>

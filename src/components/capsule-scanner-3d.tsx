@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { playSfx } from "@/lib/sound";
@@ -15,12 +15,22 @@ const LazyCapsuleWebGL = dynamic(() => import("./capsule-scanner-webgl"), {
   ),
 });
 
+function subscribeReducedMotion(onChange: () => void) {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export default function CapsuleScanner3D() {
   const theme = useThemeMode();
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
   const [inspect3d, setInspect3d] = useState(false);
   const [split, setSplit] = useState(true);
   const [videoReady, setVideoReady] = useState(false);
@@ -35,15 +45,6 @@ export default function CapsuleScanner3D() {
   const mp4Src = isLight
     ? "/media/hero-capsule-light.mp4"
     : "/media/hero-capsule-dark.mp4";
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
 
   // Reload video cleanly when theme switches between dark and light
   useEffect(() => {

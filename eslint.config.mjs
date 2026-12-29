@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated Netlify build output and vendored third-party decoders.
+    ".netlify/**",
+    "public/draco/**",
   ]),
 ]);
 

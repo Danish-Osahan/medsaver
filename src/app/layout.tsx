@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
@@ -7,6 +7,7 @@ import HeaderControls from "@/components/header-controls";
 import ReticleCursor from "@/components/reticle-cursor";
 import AnalyticsBeacon from "@/components/analytics-beacon";
 import FooterLiveCounter from "@/components/footer-live-counter";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
@@ -29,10 +30,36 @@ const plexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+const DEFAULT_TITLE = "MedSaver — Indian medicine prices vs Jan Aushadhi generics";
+const DEFAULT_DESCRIPTION =
+  "Search 246,064 Indian branded medicines and compare the same-salt PMBJP Jan Aushadhi generic price per unit. Estimate your yearly savings.";
+
 export const metadata: Metadata = {
-  title: "MedSaver — Indian Medicine Price Scanner & Jan Aushadhi Index",
-  description:
-    "Search 246,064 Indian branded medicines and compare exact same-molecule PMBJP Jan Aushadhi generic prices per unit. Calculate monthly family savings.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: DEFAULT_TITLE,
+    template: "%s | MedSaver",
+  },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_IN",
+    url: "/",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#070B09",
 };
 
 export default function RootLayout({
@@ -98,13 +125,22 @@ export default function RootLayout({
                 ingredient, strength, dosage form, and release type (sustained/extended release is
                 never matched to immediate release). Reference MRPs come from the PMBJP Jan
                 Aushadhi catalog and Indian branded MRP datasets. Always consult a qualified doctor
-                or pharmacist before changing any medication.
+                or pharmacist before changing any medication. Not medical advice — check with your
+                pharmacist before switching.
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--ink-muted)]">
+                Data sources: PMBJP Jan Aushadhi price list (PMBI), the Indian Medicine Dataset, NPPA
+                ceiling prices and PubChem.{" "}
+                <Link href="/about" className="underline decoration-[var(--phosphor)] underline-offset-2 hover:text-[var(--phosphor)]">
+                  About the data
+                </Link>
               </p>
             </div>
             <div className="font-mono-tech flex shrink-0 flex-wrap gap-4 text-xs uppercase tracking-wider text-[var(--ink-secondary)]">
               <Link href="/" className="transition hover:text-[var(--phosphor)]">Scanner</Link>
               <Link href="/calculator" className="transition hover:text-[var(--phosphor)]">Calculator</Link>
               <Link href="/play" className="transition hover:text-[var(--phosphor)]">Molecule ID</Link>
+              <Link href="/about" className="transition hover:text-[var(--phosphor)]">About</Link>
             </div>
           </div>
         </footer>

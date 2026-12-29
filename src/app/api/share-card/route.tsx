@@ -1,8 +1,130 @@
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 import { formatInrWhole, parseShareCardParams } from "@/lib/savings";
+import { getMedicine } from "@/lib/drugs";
+import { getCuratedBrand } from "@/lib/curated-brands";
+
+const inr = (n: number) => "₹" + n.toFixed(2);
+
+function medicineCard(opts: {
+  name: string;
+  salt: string;
+  brandPrice: number | null;
+  unitLabel: string;
+  janPrice: number | null;
+  janName: string | null;
+  pct: number | null;
+}) {
+  const hasBrand = opts.brandPrice != null && opts.brandPrice > 0;
+  const hasJan = opts.janPrice != null && opts.janPrice > 0;
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "1200px",
+          height: "630px",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          backgroundColor: "#070b09",
+          color: "#edf5ef",
+          padding: "52px 64px",
+          fontFamily: "sans-serif",
+          backgroundImage:
+            "radial-gradient(circle at 85% 18%, rgba(107, 255, 142, 0.16), transparent 46%), radial-gradient(circle at 10% 90%, rgba(255, 181, 71, 0.12), transparent 42%)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div style={{ width: 20, height: 20, backgroundColor: "#6bff8e", borderRadius: 3 }} />
+            <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "0.04em" }}>MEDSAVER</span>
+          </div>
+          <span style={{ fontSize: 18, color: "#769282", letterSpacing: "0.12em" }}>SAME SALT · JAN AUSHADHI PRICE</span>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ fontSize: opts.name.length > 28 ? 54 : 68, fontWeight: 800, lineHeight: 1.02, letterSpacing: "-0.02em" }}>
+            {opts.name}
+          </div>
+          <div style={{ marginTop: 12, fontSize: 24, color: "#9bb5a5" }}>{opts.salt}</div>
+        </div>
+
+        <div style={{ display: "flex", gap: 24 }}>
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, border: "1px solid rgba(255,181,71,0.45)", padding: "22px 26px", backgroundColor: "#0d1511" }}>
+            <span style={{ fontSize: 18, color: "#ffb547", fontWeight: 700, letterSpacing: "0.1em" }}>BRANDED PRICE</span>
+            <span style={{ marginTop: 8, fontSize: 52, fontWeight: 800, color: "#ffb547" }}>
+              {hasBrand ? inr(opts.brandPrice as number) : "Not listed"}
+              {hasBrand ? <span style={{ fontSize: 22, color: "#9bb5a5", marginLeft: 8 }}>{" /" + opts.unitLabel}</span> : null}
+            </span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, border: "1px solid rgba(107,255,142,0.5)", padding: "22px 26px", backgroundColor: "#0d1511" }}>
+            <span style={{ fontSize: 18, color: "#6bff8e", fontWeight: 700, letterSpacing: "0.1em" }}>JAN AUSHADHI</span>
+            <span style={{ marginTop: 8, fontSize: 52, fontWeight: 800, color: "#6bff8e" }}>
+              {hasJan ? inr(opts.janPrice as number) : "No match"}
+              {hasJan ? <span style={{ fontSize: 22, color: "#9bb5a5", marginLeft: 8 }}>{" /" + opts.unitLabel}</span> : null}
+            </span>
+          </div>
+          {opts.pct != null && opts.pct > 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", border: "1px solid rgba(107,255,142,0.5)", padding: "22px 26px", backgroundColor: "rgba(107,255,142,0.1)" }}>
+              <span style={{ fontSize: 56, fontWeight: 800, color: "#6bff8e" }}>{opts.pct + "%"}</span>
+              <span style={{ fontSize: 18, color: "#6bff8e", letterSpacing: "0.1em" }}>LOWER</span>
+            </div>
+          ) : null}
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, color: "#769282" }}>
+          <span>Reference MRPs · Informational only, not medical advice</span>
+          <span style={{ color: "#edf5ef", fontWeight: 700 }}>medsaver.netlify.app</span>
+        </div>
+      </div>
+    ),
+    { width: 1200, height: 630, headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } }
+  );
+}
 
 export async function GET(request: NextRequest) {
+  const medicineSlug = request.nextUrl.searchParams.get("medicine");
+  if (medicineSlug) {
+    const curated = getCuratedBrand(medicineSlug);
+    if (curated) {
+      return medicineCard({
+        name: curated.name,
+        salt: curated.composition,
+        brandPrice: curated.mrpPerUnit,
+        unitLabel: curated.unitLabel,
+        janPrice: null,
+        janName: null,
+        pct: null,
+      });
+    }
+    const med = await getMedicine(medicineSlug);
+    if (!med) {
+      return medicineCard({
+        name: "MedSaver",
+        salt: "Same salt. Different price.",
+        brandPrice: null,
+        unitLabel: "unit",
+        janPrice: null,
+        janName: null,
+        pct: null,
+      });
+    }
+    const jan = med.janMatches[0];
+    const pct =
+      jan && med.pricePerUnit > 0 && jan.pricePerUnit < med.pricePerUnit
+        ? Math.round(((med.pricePerUnit - jan.pricePerUnit) / med.pricePerUnit) * 100)
+        : null;
+    return medicineCard({
+      name: med.name,
+      salt: med.saltComposition,
+      brandPrice: med.pricePerUnit,
+      unitLabel: med.unitLabel,
+      janPrice: jan ? jan.pricePerUnit : null,
+      janName: jan ? jan.product : null,
+      pct,
+    });
+  }
+
   const { saved, pct, count, brandYearly, genericYearly } = parseShareCardParams(
     request.nextUrl.searchParams
   );

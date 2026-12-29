@@ -75,7 +75,7 @@ export default function Home() {
               >
                 Scan any Indian medicine brand or salt to see its exact same-molecule
                 <span className="font-semibold text-[var(--ink-primary)]"> PMBJP Jan Aushadhi </span>
-                generic price per tablet — often <span className="font-mono-tech font-bold text-[var(--phosphor)]">50–90% lower</span>.
+                generic price per unit. Across <span className="font-mono-tech font-bold text-[var(--ink-primary)]">135,202</span> matched brands, the median Jan Aushadhi price is <span className="font-mono-tech font-bold text-[var(--phosphor)]">72% lower</span>.
               </p>
 
               <div className="stagger mt-6" style={{ animationDelay: "0.18s" }}>
