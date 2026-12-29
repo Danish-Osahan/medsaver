@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { readCurrentTheme, THEME_CHANGE_EVENT, type ThemeMode } from "@/lib/theme";
+import { playSfx } from "@/lib/sound";
 
 function canRun3D(): boolean {
   if (typeof window === "undefined") return false;
@@ -21,7 +23,7 @@ function canRun3D(): boolean {
 /** Real Blender Cycles beauty render fallback for SSR, reduced-motion, or no-WebGL devices. */
 function StaticCapsulePoster({ split }: { split: boolean }) {
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[radial-gradient(65%_65%_at_50%_50%,rgba(22,82,50,0.28),rgba(7,11,9,0.98)_74%)]">
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden stage-radial">
       {/* Subtle optical calibration rings */}
       <svg
         viewBox="0 0 360 360"
@@ -166,6 +168,15 @@ export default function CapsuleScanner3D() {
           scene.add(greenRim);
 
           const coreGlow = new THREE.PointLight(0x6bff8e, 2.4, 5.5, 1.8);
+          const hemiFill = new THREE.HemisphereLight(0xeef8f2, 0x0c1711, 0.35);
+          scene.add(hemiFill);
+          const applyLightTheme = (mode: ThemeMode) => {
+            renderer.toneMappingExposure = mode === "light" ? 1.06 : 0.82;
+            hemiFill.intensity = mode === "light" ? 1.15 : 0.25;
+          };
+          applyLightTheme(readCurrentTheme());
+          const onTheme = (e: Event) => { applyLightTheme((e as CustomEvent<ThemeMode>).detail === "light" ? "light" : "dark"); };
+          window.addEventListener(THEME_CHANGE_EVENT, onTheme);
           coreGlow.position.set(0, 0.05, 0.35);
           scene.add(coreGlow);
 
@@ -524,6 +535,7 @@ export default function CapsuleScanner3D() {
             renderer.domElement.removeEventListener("pointercancel", onPointerUp);
             window.removeEventListener("scroll", onScroll);
             window.removeEventListener("resize", onResize);
+            window.removeEventListener(THEME_CHANGE_EVENT, onTheme);
             dracoLoader.dispose();
             envRT.dispose();
             pmrem.dispose();
@@ -556,14 +568,14 @@ export default function CapsuleScanner3D() {
   return (
     <div className="reticle-box relative overflow-hidden border border-[#6bff8e]/25 bg-[#070b09]">
       {/* Top optical telemetry bar */}
-      <div className="flex items-center justify-between border-b border-[#6bff8e]/15 bg-[#0a120e] px-3.5 py-2">
+      <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-[#6bff8e] shadow-[0_0_8px_#6bff8e]" />
-          <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9bb5a5]">
+          <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
             3D SPECTROSCOPY · PARACETAMOL 650MG
           </span>
         </div>
-        <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[#6bff8e]">
+        <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[var(--phosphor)]">
           PMBJP #511
         </span>
       </div>
@@ -586,32 +598,32 @@ export default function CapsuleScanner3D() {
         />
 
         {/* Floating price callouts */}
-        <div className="pointer-events-none absolute top-3 left-3 border border-[#ffb547]/40 bg-[#070b09]/85 px-2.5 py-1.5 backdrop-blur-xs">
-          <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[#ffb547]">
+        <div className="pointer-events-none absolute top-3 left-3 border border-[#ffb547]/40 bg-[var(--bg-surface)]/92 px-2.5 py-1.5 backdrop-blur-xs">
+          <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[var(--thermal)]">
             BRANDED · DOLO 650
           </div>
-          <div className="font-mono-tech text-sm font-bold tabular-nums text-[#edf5ef]">
-            ₹2.28<span className="text-[10px] font-normal text-[#9bb5a5]">/tab</span>
+          <div className="font-mono-tech text-sm font-bold tabular-nums text-[var(--ink-primary)]">
+            ₹2.28<span className="text-[10px] font-normal text-[var(--ink-secondary)]">/tab</span>
           </div>
         </div>
 
-        <div className="pointer-events-none absolute right-3 bottom-3 border border-[#6bff8e]/45 bg-[#070b09]/85 px-2.5 py-1.5 text-right backdrop-blur-xs">
-          <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[#6bff8e]">
+        <div className="pointer-events-none absolute right-3 bottom-3 border border-[var(--border-strong)] bg-[var(--bg-surface)]/92 px-2.5 py-1.5 text-right backdrop-blur-xs">
+          <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[var(--phosphor)]">
             JAN AUSHADHI #511
           </div>
-          <div className="font-mono-tech text-sm font-bold tabular-nums text-[#6bff8e]">
-            ₹0.94<span className="text-[10px] font-normal text-[#9bb5a5]">/tab</span>
+          <div className="font-mono-tech text-sm font-bold tabular-nums text-[var(--phosphor)]">
+            ₹0.94<span className="text-[10px] font-normal text-[var(--ink-secondary)]">/tab</span>
           </div>
         </div>
       </div>
 
       {/* Bottom control & readout bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#6bff8e]/15 bg-[#070c09] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] px-4 py-3">
         <div className="flex items-baseline gap-2">
-          <span className="font-mono-tech text-xl font-bold tabular-nums text-[#6bff8e]">
+          <span className="font-mono-tech text-xl font-bold tabular-nums text-[var(--phosphor)]">
             59% LOWER
           </span>
-          <span className="font-mono-tech text-[11px] uppercase text-[#769282]">
+          <span className="font-mono-tech text-[11px] uppercase text-[var(--ink-muted)]">
             SAME MOLECULE
           </span>
         </div>
@@ -619,14 +631,14 @@ export default function CapsuleScanner3D() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setSplit((s) => !s)}
-            className="font-mono-tech border border-[#6bff8e]/35 bg-[#0d1812] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#6bff8e] transition hover:bg-[#6bff8e] hover:text-[#041209]"
+            onClick={() => { playSfx("toggle"); setSplit((s) => !s); }}
+            className="font-mono-tech border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--phosphor)] transition hover:bg-[var(--phosphor)] hover:text-[var(--phosphor-ink)]"
           >
             {split ? "Seal Capsule" : "Split Capsule"}
           </button>
           <Link
             href="/medicine/dolo-650-tablet"
-            className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#edf5ef] underline decoration-[#6bff8e] underline-offset-4 hover:text-[#6bff8e]"
+            className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-primary)] underline decoration-[var(--phosphor)] underline-offset-4 hover:text-[var(--phosphor)]"
           >
             Inspect →
           </Link>
