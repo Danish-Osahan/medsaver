@@ -2,7 +2,8 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "../db/schema";
 
-const url = process.env.DATABASE_URL;
+// Netlify DB exposes NETLIFY_DATABASE_URL; prefer an explicit DATABASE_URL when set.
+const url = process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL;
 
 // prepare:false — Neon's pooled endpoint runs pgbouncer, which doesn't support prepared statements.
 const client = url ? postgres(url, { prepare: false, max: 10 }) : null;

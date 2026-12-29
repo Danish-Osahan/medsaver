@@ -1,5 +1,7 @@
 # MedSaver
 
+**Live:** https://medsaver.netlify.app (Netlify + Neon Postgres)
+
 Compare Indian branded medicines with same-molecule **Jan Aushadhi (PMBJP)** generic equivalents and calculate your family's monthly and yearly savings.
 
 ## Features
@@ -56,6 +58,7 @@ Compare Indian branded medicines with same-molecule **Jan Aushadhi (PMBJP)** gen
 | `npm test` | Run Vitest unit tests |
 | `npm run db:push` | Push Drizzle schema & GIN indexes to Postgres |
 | `npm run db:seed` | Ingest PMBJP + 246k brands and auto-match |
+| `SEED_PROFILE=lite npm run db:seed` | Same, then trim to ~142k brands (every Jan Aushadhi match + well-known unmatched brands) so the DB fits under Neon's 100 MB unclaimed cap (~82 MB) |
 
 ## Data Sources & Licences
 

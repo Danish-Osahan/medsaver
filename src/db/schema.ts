@@ -81,7 +81,6 @@ export const medicines = pgTable(
   "medicines",
   {
     id: serial("id").primaryKey(),
-    sourceId: text("source_id").notNull().unique(),
     slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
     manufacturer: text("manufacturer").notNull(),
@@ -92,7 +91,6 @@ export const medicines = pgTable(
     pricePerUnit: doublePrecision("price_per_unit").notNull(),
     saltComposition: text("salt_composition").notNull(),
     compositionKey: text("composition_key").notNull(),
-    moleculesKey: text("molecules_key").notNull(),
     dosageForm: text("dosage_form").notNull(),
     releaseType: text("release_type").notNull(),
     isNti: boolean("is_nti").notNull().default(false),

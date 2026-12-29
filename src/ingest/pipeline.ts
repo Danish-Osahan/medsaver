@@ -77,6 +77,50 @@ function slugify(name: string): string {
     .slice(0, 90);
 }
 
+
+// Lite profile (SEED_PROFILE=lite): fits Neon's 100 MB unclaimed-database cap.
+// Keeps every brand with a Jan Aushadhi match, plus unmatched brands from well-known
+// brand families, and drops two columns the app never reads
+// (source_id, molecules_key). The full profile is the default.
+const LITE_COMMON_BRANDS = [
+  "mucaine", "buscopan", "montair", "benadryl", "corex", "tossex", "chericof", "wikoryl",
+  "budecort", "pan", "diligan", "calcimax", "calcirol", "evion", "betnovate", "soframycin",
+  "quadriderm", "fourderm", "lobate", "nizral", "dermi", "hexidine", "betadine", "lulifin",
+  "ciplox", "refresh", "sinus", "otrivin", "nasivion", "forglyn", "crocin", "dolo", "calpol",
+  "combiflam", "pantop", "pantocid", "telma", "glycomet", "azithral", "augmentin", "ecosprin",
+  "thyronorm", "shelcal", "limcee", "becosules", "zincovit", "saridon", "disprin", "digene",
+  "gelusil", "voveran", "brufen", "zerodol", "allegra", "cetzine", "okacet", "ascoril",
+  "sinarest", "mox", "clavam", "taxim", "zifi", "monocef", "cifran", "metrogyl", "rantac",
+  "omez", "razo", "volini", "candid", "wysolone", "eltroxin", "amaryl", "janumet", "atorva",
+  "rosuvas", "storvas", "clopilet", "stamlo", "neurobion", "revital", "supradyn",
+];
+
+async function applyLiteProfile(): Promise<void> {
+  // Brand prefixes are plain lowercase words; guard anyway before inlining as literals.
+  const literals = LITE_COMMON_BRANDS.map((b) => {
+    if (!/^[a-z0-9 ]+$/.test(b)) throw new Error(`Bad lite brand prefix: ` + b);
+    return `'` + b + `%'`;
+  }).join(", ");
+  await db.execute(
+    sql.raw(
+      `DELETE FROM medicines WHERE jan_code IS NULL AND NOT (lower(name) LIKE ANY (ARRAY[${literals}]::text[]))`.replace(
+        "${literals}",
+        literals
+      )
+    )
+  );
+  await db.execute(sql.raw("VACUUM FULL medicines"));
+}
+
+async function countMedicines(matchedOnly = false): Promise<number> {
+  const rows = (await db.execute(
+    matchedOnly
+      ? sql.raw("SELECT count(*)::int AS n FROM medicines WHERE jan_code IS NOT NULL")
+      : sql.raw("SELECT count(*)::int AS n FROM medicines")
+  )) as unknown as { n: number }[];
+  return Number(rows[0]?.n ?? 0);
+}
+
 export type IngestSummary = {
   runId: number;
   drugs: number;
@@ -92,9 +136,12 @@ export type IngestSummary = {
 export async function runIngest(opts?: {
   includeWideCatalog?: boolean;
   skipPubchem?: boolean;
+  profile?: "full" | "lite";
 }): Promise<IngestSummary> {
   const includeWideCatalog = opts?.includeWideCatalog ?? true;
   const skipPubchem = opts?.skipPubchem ?? false;
+  const lite =
+    (opts?.profile ?? process.env.SEED_PROFILE ?? "full").toLowerCase() === "lite";
   const source = includeWideCatalog
     ? "pmbi.co.in(janaushadhi) + indian-medicine-dataset + curated + pubchem"
     : "pmbi.co.in(janaushadhi) + curated + pubchem";
@@ -145,7 +192,6 @@ export async function runIngest(opts?: {
         mrp,
         pricePerUnit,
         compositionKey: norm.compositionKey,
-        moleculesKey: norm.moleculesKey,
         dosageForm: norm.dosageForm,
         releaseType: norm.releaseType,
         isNti: norm.isNti,
@@ -169,7 +215,6 @@ export async function runIngest(opts?: {
               mrp: sql`excluded.mrp`,
               pricePerUnit: sql`excluded.price_per_unit`,
               compositionKey: sql`excluded.composition_key`,
-              moleculesKey: sql`excluded.molecules_key`,
               dosageForm: sql`excluded.dosage_form`,
               releaseType: sql`excluded.release_type`,
               isNti: sql`excluded.is_nti`,
@@ -324,7 +369,6 @@ export async function runIngest(opts?: {
         usedSlugs.add(slug);
 
         medValues.push({
-          sourceId: String(r.id),
           slug,
           name: r.name.trim(),
           manufacturer: (r.manufacturer_name || "Unknown").trim(),
@@ -335,7 +379,6 @@ export async function runIngest(opts?: {
           pricePerUnit,
           saltComposition,
           compositionKey: norm.compositionKey,
-          moleculesKey: norm.moleculesKey,
           dosageForm: norm.dosageForm,
           releaseType: norm.releaseType,
           isNti: norm.isNti,
@@ -355,7 +398,7 @@ export async function runIngest(opts?: {
           .insert(medicines)
           .values(batch)
           .onConflictDoUpdate({
-            target: medicines.sourceId,
+            target: medicines.slug,
             set: {
               name: sql`excluded.name`,
               manufacturer: sql`excluded.manufacturer`,
@@ -366,7 +409,6 @@ export async function runIngest(opts?: {
               pricePerUnit: sql`excluded.price_per_unit`,
               saltComposition: sql`excluded.salt_composition`,
               compositionKey: sql`excluded.composition_key`,
-              moleculesKey: sql`excluded.molecules_key`,
               dosageForm: sql`excluded.dosage_form`,
               releaseType: sql`excluded.release_type`,
               isNti: sql`excluded.is_nti`,
@@ -379,6 +421,12 @@ export async function runIngest(opts?: {
           });
       }
       medicinesIngested = medValues.length;
+    }
+
+    if (lite && includeWideCatalog) {
+      await applyLiteProfile();
+      medicinesIngested = await countMedicines();
+      medicinesMatchedToJan = await countMedicines(true);
     }
 
     const summary: IngestSummary = {
