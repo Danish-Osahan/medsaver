@@ -1,16 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { MeshGradient } from "@paper-design/shaders-react";
+
+const emptySubscribe = () => () => {};
 
 /** Animated hero background using paper.design's WebGL MeshGradient shader. */
 export default function ShaderHero() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
-  // static gradient during SSR / before mount to avoid hydration flash
   if (!mounted) {
-    return <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-800 via-emerald-900 to-slate-950" />;
+    return (
+      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-800 via-emerald-900 to-slate-950" />
+    );
   }
 
   return (

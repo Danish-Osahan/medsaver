@@ -1,205 +1,176 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import Link from "next/link";
-import type { SearchHit } from "@/lib/drugs";
 import ShaderHero from "@/components/shader-hero";
-import Mascot from "@/components/mascot";
+import SearchCombobox from "@/components/search-combobox";
+import { MedicalDisclaimer } from "@/components/disclaimer-banner";
 
-const EXAMPLES = ["Dolo 650", "Pan 40", "Augmentin", "Cetzine", "Nicip"];
+const EXAMPLES = ["Dolo 650", "Pan 40", "Telma 40", "Augmentin 625", "Thyronorm 50", "Glycomet 500"];
 
 const POPULAR = [
-  { slug: "paracetamol-650", brand: "Dolo 650", mol: "Paracetamol 650mg" },
-  { slug: "pantoprazole-40", brand: "Pan 40", mol: "Pantoprazole 40mg" },
-  { slug: "amoxicillin-clavulanate-625", brand: "Augmentin 625", mol: "Amoxicillin + Clav" },
-  { slug: "azithromycin-500", brand: "Azithral 500", mol: "Azithromycin 500mg" },
-  { slug: "cetirizine-10", brand: "Cetzine 10", mol: "Cetirizine 10mg" },
-  { slug: "metformin-500", brand: "Glycomet 500", mol: "Metformin 500mg" },
-  { slug: "amlodipine-5", brand: "Amlopres 5", mol: "Amlodipine 5mg" },
+  { slug: "dolo-650-tablet", brand: "Dolo 650", mol: "Paracetamol 650mg", save: "Save ~59%" },
+  { slug: "pan-40-tablet", brand: "Pan 40", mol: "Pantoprazole 40mg", save: "Save ~89%" },
+  { slug: "telma-40-tablet", brand: "Telma 40", mol: "Telmisartan 40mg", save: "Save ~86%" },
+  { slug: "augmentin-625-duo-tablet", brand: "Augmentin 625", mol: "Amoxicillin + Clavulanic", save: "Save ~61%" },
+  { slug: "glycomet-500-sr-tablet", brand: "Glycomet 500 SR", mol: "Metformin 500mg SR", save: "Save ~57%" },
+  { slug: "azithral-500-tablet", brand: "Azithral 500", mol: "Azithromycin 500mg", save: "Save ~50%" },
+  { slug: "ecosprin-75-tablet", brand: "Ecosprin 75", mol: "Aspirin 75mg", save: "Save ~47%" },
+  { slug: "thyronorm-50mcg-tablet", brand: "Thyronorm 50", mol: "Levothyroxine 50mcg · NTI", save: "Save ~58%" },
 ];
 
 const STEPS = [
-  { n: "1", t: "Search your medicine", d: "Type a brand (Dolo, Pan, Nicip) or a molecule name." },
-  { n: "2", t: "See the same molecule", d: "The identical active ingredient, rendered in 3D, across every option." },
-  { n: "3", t: "Save at Jan Aushadhi", d: "Real government generic prices, compared per tablet — save up to 90%." },
+  {
+    n: "1",
+    t: "Search any Indian medicine",
+    d: "Type a brand name (even with typos like paracetmol or Dolo-650) or a salt composition.",
+  },
+  {
+    n: "2",
+    t: "Compare exact equivalents",
+    d: "Matched by same active molecules, same strength, same dosage form, and same release type (SR never mixed with IR).",
+  },
+  {
+    n: "3",
+    t: "Calculate monthly savings",
+    d: "Add your family's regular medicines to see monthly and yearly cost differences at Jan Aushadhi.",
+  },
 ];
 
 export default function Home() {
-  const router = useRouter();
-  const [q, setQ] = useState("");
-  const [hits, setHits] = useState<SearchHit[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const s = q.trim();
-    if (!s) {
-      setHits([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    const ctrl = new AbortController();
-    const t = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(s)}`, { signal: ctrl.signal })
-        .then((r) => r.json())
-        .then((d) => {
-          setHits(d);
-          setLoading(false);
-        })
-        .catch((e) => {
-          if (e.name !== "AbortError") setLoading(false);
-        });
-    }, 200);
-    return () => {
-      clearTimeout(t);
-      ctrl.abort();
-    };
-  }, [q]);
-
-  const showDropdown = q.trim().length > 0;
-  const goTo = (href: string) => router.push(href);
-
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (hits[0]) goTo(hits[0].href);
-  }
+  const [exampleQuery, setExampleQuery] = useState("");
 
   return (
     <main className="flex-1">
       {/* HERO — full-bleed animated shader */}
-      <section className="relative isolate z-20 flex min-h-[86vh] flex-col items-center justify-center px-5 py-20 text-center">
+      <section className="relative isolate z-20 flex min-h-[78vh] flex-col items-center justify-center px-5 py-16 text-center sm:py-20">
         <ShaderHero />
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(120%_90%_at_50%_10%,rgba(6,14,20,0.25),rgba(6,14,20,0.7))]" />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(120%_90%_at_50%_10%,rgba(6,14,20,0.28),rgba(6,14,20,0.74))]" />
 
-        <span className="stagger inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-widest text-emerald-100 backdrop-blur" style={{ animationDelay: "0.05s" }}>
+        <span
+          className="stagger inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-100 backdrop-blur"
+          style={{ animationDelay: "0.05s" }}
+        >
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-          Real Jan Aushadhi + NPPA price data
+          246,000+ Indian brands · Official Jan Aushadhi (PMBJP) prices
         </span>
 
-        <h1 className="stagger mx-auto mt-6 max-w-4xl text-balance text-5xl font-extrabold leading-[1.02] tracking-tight text-white sm:text-6xl md:text-7xl" style={{ animationDelay: "0.15s" }}>
-          The same medicine.<br />
-          <span className="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">Up to 90% cheaper.</span>
+        <h1
+          className="stagger mx-auto mt-5 max-w-4xl text-balance text-4xl font-extrabold leading-[1.04] tracking-tight text-white sm:text-6xl md:text-7xl"
+          style={{ animationDelay: "0.12s" }}
+        >
+          The same molecule.
+          <br />
+          <span className="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">
+            Up to 90% cheaper.
+          </span>
         </h1>
 
-        <p className="stagger mx-auto mt-5 max-w-xl text-balance text-lg text-white/80" style={{ animationDelay: "0.28s" }}>
-          Search any branded drug. See the identical generic, the government price, and exactly how much you overpay — down to the tablet.
+        <p
+          className="stagger mx-auto mt-4 max-w-xl text-balance text-base text-white/85 sm:text-lg"
+          style={{ animationDelay: "0.2s" }}
+        >
+          Search almost any branded medicine in India to see its same-composition Jan Aushadhi
+          generic equivalent and per-unit price comparison.
         </p>
 
-        {showDropdown && (
-          <button
-            type="button"
-            aria-label="Close search"
-            onClick={() => setQ("")}
-            className="fixed inset-0 z-30 cursor-default bg-slate-950/60 backdrop-blur-sm"
+        <div className="mt-8 w-full max-w-2xl">
+          <SearchCombobox
+            variant="hero"
+            externalQuery={exampleQuery}
+            onQueryChange={setExampleQuery}
           />
-        )}
+        </div>
 
-        <form onSubmit={onSubmit} className="stagger relative z-40 mx-auto mt-9 w-full max-w-xl" style={{ animationDelay: "0.4s" }}>
-          <div className="flex items-center gap-2 rounded-full border border-white/60 bg-white p-2 pl-5 shadow-2xl focus-within:ring-4 focus-within:ring-emerald-400/40">
-            <svg className="h-5 w-5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M21 21l-4.3-4.3" />
-            </svg>
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Try Dolo 650, Nicip, or paracetamol…"
-              className="min-w-0 flex-1 bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-400"
-            />
-            <button type="submit" className="shrink-0 rounded-full bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-95">
-              Search
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-white/80">
+          <span className="font-semibold text-white/60">Try:</span>
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => setExampleQuery(ex)}
+              className="rounded-full border border-white/20 bg-white/10 px-3 py-1 font-medium text-white backdrop-blur transition hover:bg-white/20"
+            >
+              {ex}
             </button>
-          </div>
+          ))}
+        </div>
 
-          {showDropdown && (
-            <div className="absolute left-0 right-0 top-[calc(100%+8px)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-2xl">
-              {loading ? (
-                <div className="flex items-center gap-3 px-5 py-4 text-sm text-slate-500">
-                  <Mascot size={26} loading />
-                  Searching medicines…
-                </div>
-              ) : hits.length > 0 ? (
-                <ul className="max-h-[22rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
-                  {hits.map((h) => (
-                    <li key={h.href}>
-                      <button type="button" onClick={() => goTo(h.href)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-emerald-50">
-                        <span className={"grid h-9 w-9 shrink-0 place-items-center rounded-lg " + (h.tag === "Jan Aushadhi" ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-600")}>
-                          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
-                            <path d="M4.5 12.5l8-8a4 4 0 015.5 5.5l-8 8a4 4 0 01-5.5-5.5z" />
-                            <path d="M8.5 8.5l7 7" />
-                          </svg>
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold text-slate-900">{h.label}</span>
-                          <span className="block truncate text-xs text-slate-500">{h.sub}</span>
-                        </span>
-                        <span className={"shrink-0 rounded-md px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-wide " + (h.tag === "Jan Aushadhi" ? "bg-emerald-600 text-white" : "border border-amber-300 bg-amber-50 text-amber-700")}>
-                          {h.tag}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="px-5 py-4 text-sm text-slate-500">
-                  No match for “{q.trim()}”. Try the <span className="font-semibold text-slate-700">generic name</span> (e.g. paracetamol).
-                </div>
-              )}
-            </div>
-          )}
-
-          {!showDropdown && (
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {EXAMPLES.map((c) => (
-                <button key={c} type="button" onClick={() => setQ(c)} className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-sm font-semibold text-emerald-50 backdrop-blur transition hover:bg-white/20">
-                  {c}
-                </button>
-              ))}
-            </div>
-          )}
-        </form>
-
-        <div className="stagger absolute bottom-6 flex flex-col items-center gap-1 text-white/50" style={{ animationDelay: "0.7s" }}>
-          <span className="text-xs font-medium uppercase tracking-widest">Popular medicines</span>
-          <svg className="h-4 w-4 animate-bounce" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M6 9l6 6 6-6" /></svg>
+        {/* Main CTA: My Medicines Savings Calculator */}
+        <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
+          <Link
+            href="/calculator"
+            className="inline-flex items-center gap-2 rounded-full bg-emerald-400 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-300 active:scale-95"
+          >
+            Calculate your family&apos;s monthly savings →
+          </Link>
         </div>
       </section>
 
-      {/* POPULAR medicines */}
-      <section className="mx-auto max-w-4xl px-5 py-16">
-        <h2 className="text-center text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Popular medicines</h2>
-        <p className="mt-1 text-center text-sm text-slate-500 dark:text-slate-400">Tap one to see the same molecule, cheaper.</p>
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {/* Popular comparisons */}
+      <section className="mx-auto max-w-5xl px-5 py-14">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Common Indian medicines
+            </h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Tap any brand to see its matched Jan Aushadhi generic and cheaper alternatives.
+            </p>
+          </div>
+          <Link
+            href="/calculator"
+            className="text-sm font-bold text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Open savings calculator →
+          </Link>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {POPULAR.map((p) => (
             <Link
               key={p.slug}
-              href={`/drug/${p.slug}`}
-              className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-md dark:border-slate-700 dark:bg-slate-900"
+              href={`/medicine/${p.slug}`}
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-emerald-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
             >
-              <div className="text-base font-bold text-slate-900 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-400">{p.brand}</div>
-              <div className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{p.mol}</div>
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-slate-900 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-400">
+                    {p.brand}
+                  </span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    {p.save}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{p.mol}</p>
+              </div>
+              <span className="mt-3 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                Compare prices →
+              </span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* HOW IT WORKS */}
-      <section className="border-t border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
-        <div className="mx-auto max-w-4xl px-5 py-16">
-          <h2 className="text-center text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">How it works</h2>
-          <div className="mt-8 grid gap-6 sm:grid-cols-3">
-            {STEPS.map((s) => (
-              <div key={s.n} className="text-center">
-                <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-emerald-600 text-lg font-black text-white">{s.n}</div>
-                <div className="mt-3 font-bold text-slate-900 dark:text-white">{s.t}</div>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{s.d}</p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-10 text-center text-xs text-slate-400 dark:text-slate-500">
-            Jan Aushadhi prices from the official PMBJP list · molecule structures from PubChem · branded/generic MRPs curated · Not medical advice
-          </p>
+      {/* How it works */}
+      <section className="mx-auto max-w-5xl px-5 pb-12">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {STEPS.map((s) => (
+            <div
+              key={s.n}
+              className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-900/60"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">
+                {s.n}
+              </span>
+              <h3 className="mt-3 font-bold text-slate-900 dark:text-white">{s.t}</h3>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{s.d}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-8">
+          <MedicalDisclaimer />
         </div>
       </section>
     </main>
