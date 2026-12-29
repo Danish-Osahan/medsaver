@@ -463,7 +463,7 @@ def render_hero(total_frames=120, samples=28):
     print(f"[HERO DONE] {total_frames} frames in {time.time()-t_start:.1f}s", flush=True)
 
 
-def render_scroll(total_frames=96, samples=28):
+def render_scroll(total_frames=216, samples=28):
     out_dir = os.path.join(OUT_BASE, "scroll")
     os.makedirs(out_dir, exist_ok=True)
     rig = setup_studio_scene(include_ring=True)
@@ -521,7 +521,7 @@ def main():
     elif mode == "hero":
         render_hero(total_frames=96, samples=24)
     elif mode == "scroll":
-        render_scroll(total_frames=96, samples=28)
+        render_scroll(total_frames=216, samples=28)
     else:
         raise ValueError(f"Unknown mode: {mode}")
 

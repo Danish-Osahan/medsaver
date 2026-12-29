@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { playSfx } from "@/lib/sound";
 
-const TOTAL_FRAMES = 96;
+const TOTAL_FRAMES = 216;
 const FRAME_W = 960;
 const FRAME_H = 600;
+/** Every 4th frame stays decoded as a scrubbing fallback; the rest are kept in a window. */
+const KEY_STRIDE = 4;
+const WINDOW = 18;
 
 function frameUrl(idx: number): string {
   return "/media/scroll-frames/f" + String(idx).padStart(3, "0") + ".webp";
@@ -14,10 +17,9 @@ function frameUrl(idx: number): string {
 
 /**
  * Progressive preload order:
- *  Pass 1: 13 keyframes (every 8th frame + last) -> instant full-story scrubbing (~200 KB)
- *  Pass 2: every 4th frame
- *  Pass 3: every 2nd frame
- *  Pass 4: remaining odd frames for 96-frame silky smoothness
+ *  Pass 1: every 4th frame + last, so the whole story can be scrubbed early.
+ *  Pass 2: every 2nd frame.
+ *  Pass 3: the remaining frames.
  */
 function buildProgressiveOrder(): number[] {
   const seen = new Set<number>();
@@ -28,12 +30,16 @@ function buildProgressiveOrder(): number[] {
       order.push(i);
     }
   };
-  for (let i = 0; i < TOTAL_FRAMES; i += 8) add(i);
+  for (let i = 0; i < TOTAL_FRAMES; i += KEY_STRIDE) add(i);
   add(TOTAL_FRAMES - 1);
-  for (let i = 4; i < TOTAL_FRAMES; i += 8) add(i);
-  for (let i = 2; i < TOTAL_FRAMES; i += 4) add(i);
+  for (let i = 2; i < TOTAL_FRAMES; i += KEY_STRIDE) add(i);
   for (let i = 1; i < TOTAL_FRAMES; i += 2) add(i);
   return order;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
 }
 
 const STEPS = [
@@ -53,7 +59,7 @@ const STEPS = [
     body: "Strip away the brand name and foil. Inside every tablet is one active pharmaceutical salt: Paracetamol IP 650 mg.",
     accent: "phosphor" as const,
     targetP: 0.42,
-    keyFrame: 42,
+    keyFrame: 90,
   },
   {
     id: "03",
@@ -62,7 +68,7 @@ const STEPS = [
     body: "MedSaver matches exact salt composition, strength, and release form (IR/SR/ER) against the official PMBJP Jan Aushadhi catalog.",
     accent: "phosphor" as const,
     targetP: 0.70,
-    keyFrame: 68,
+    keyFrame: 151,
   },
   {
     id: "04",
@@ -71,7 +77,7 @@ const STEPS = [
     body: "₹1.34 saved on every single tablet — about ₹1,467/year at 3 tablets/day on chronic or recurring courses.",
     accent: "phosphor" as const,
     targetP: 0.96,
-    keyFrame: 95,
+    keyFrame: 215,
   },
 ];
 
@@ -80,73 +86,21 @@ export default function ScrollStory3D() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const progressPctRef = useRef<HTMLSpanElement>(null);
+  const priceRowRef = useRef<HTMLDivElement>(null);
+  const titleARef = useRef<HTMLSpanElement>(null);
+  const titleBRef = useRef<HTMLSpanElement>(null);
+  const cardRefs = useRef<Array<HTMLButtonElement | null>>([null, null, null, null]);
+  const badgeRefs = useRef<Array<HTMLSpanElement | null>>([null, null, null, null]);
 
   const targetProgressRef = useRef(0);
   const smoothProgressRef = useRef(0);
-  const framesRef = useRef<Array<HTMLImageElement | null>>(
-    Array.from({ length: TOTAL_FRAMES }, () => null)
-  );
+  const framesRef = useRef<Array<ImageBitmap | null>>(Array.from({ length: TOTAL_FRAMES }, () => null));
   const lastDrawnKeyRef = useRef("");
 
-  // Only discrete stage transitions (0..3) trigger React renders — ZERO setState per scroll pixel!
+  // React state is only for reduced-motion step clicks and the first-frame placeholder.
   const [stageIdx, setStageIdx] = useState(0);
-  const [showPrices, setShowPrices] = useState(false);
-  const [showVerdict, setShowVerdict] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
-
-  // Helper: find nearest loaded frame to idx so scrubbing never flashes blank
-  const findNearestLoaded = (idx: number): HTMLImageElement | null => {
-    const frames = framesRef.current;
-    if (frames[idx]) return frames[idx];
-    for (let d = 1; d < TOTAL_FRAMES; d++) {
-      if (idx - d >= 0 && frames[idx - d]) return frames[idx - d];
-      if (idx + d < TOTAL_FRAMES && frames[idx + d]) return frames[idx + d];
-    }
-    return null;
-  };
-
-  // Helper: draw interpolated frame pair onto retina-sized 2D canvas
-  const drawProgress = (p: number, force = false) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const exact = Math.max(0, Math.min(TOTAL_FRAMES - 1, p * (TOTAL_FRAMES - 1)));
-    const idxA = Math.floor(exact);
-    const idxB = Math.min(TOTAL_FRAMES - 1, idxA + 1);
-    const frac = exact - idxA;
-
-    const imgA = findNearestLoaded(idxA);
-    if (!imgA) return;
-    const imgB = frac > 0.04 ? framesRef.current[idxB] : null;
-
-    const drawKey = idxA + ":" + (imgB ? Math.round(frac * 20) : 0) + ":" + canvas.width + "x" + canvas.height;
-    if (!force && drawKey === lastDrawnKeyRef.current) return;
-    lastDrawnKeyRef.current = drawKey;
-
-    const cw = canvas.width;
-    const ch = canvas.height;
-    ctx.clearRect(0, 0, cw, ch);
-
-    // Aspect-fit (contain) the 960x600 Cycles frame inside the canvas with crisp retina scaling
-    const scale = Math.min(cw / FRAME_W, ch / FRAME_H);
-    const dw = FRAME_W * scale;
-    const dh = FRAME_H * scale;
-    const dx = (cw - dw) * 0.5;
-    const dy = (ch - dh) * 0.5;
-
-    ctx.globalAlpha = 1;
-    ctx.drawImage(imgA, dx, dy, dw, dh);
-
-    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
-    if (isDesktop && imgB && imgB !== imgA && frac > 0.04) {
-      ctx.globalAlpha = frac;
-      ctx.drawImage(imgB, dx, dy, dw, dh);
-      ctx.globalAlpha = 1;
-    }
-  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -154,8 +108,6 @@ export default function ScrollStory3D() {
     const isReduced = mq.matches;
     setReduced(isReduced);
     if (isReduced) {
-      setShowPrices(true);
-      setShowVerdict(true);
       setStageIdx(3);
       return;
     }
@@ -164,9 +116,106 @@ export default function ScrollStory3D() {
     let preloadStarted = false;
     let animRaf = 0;
     let lastTickMs = 0;
-    let lastStage = 0;
-    let lastPrices = false;
-    let lastVerdict = false;
+    let velocity = 0;
+    let lastPct = -1;
+    const frames = framesRef.current;
+    const pending = new Map<number, Promise<void>>();
+
+    const isKeyframe = (i: number) => i % KEY_STRIDE === 0 || i === TOTAL_FRAMES - 1;
+
+    const findNearestLoaded = (idx: number): ImageBitmap | null => {
+      if (frames[idx]) return frames[idx];
+      for (let d = 1; d < TOTAL_FRAMES; d++) {
+        if (idx - d >= 0 && frames[idx - d]) return frames[idx - d];
+        if (idx + d < TOTAL_FRAMES && frames[idx + d]) return frames[idx + d];
+      }
+      return null;
+    };
+
+    const drawProgress = (p: number, force = false) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const exact = Math.max(0, Math.min(TOTAL_FRAMES - 1, p * (TOTAL_FRAMES - 1)));
+      const idxA = Math.floor(exact);
+      const idxB = Math.min(TOTAL_FRAMES - 1, idxA + 1);
+      const frac = exact - idxA;
+
+      const bmpA = frames[idxA] ?? findNearestLoaded(idxA);
+      if (!bmpA) return;
+      const bmpB = frac > 0.001 ? frames[idxB] : null;
+      const blend = bmpB && bmpB !== bmpA ? frac : 0;
+
+      const drawKey =
+        idxA + ":" + (bmpA === frames[idxA] ? "a" : "n") + ":" + Math.round(blend * 100) + ":" + canvas.width + "x" + canvas.height;
+      if (!force && drawKey === lastDrawnKeyRef.current) return;
+      lastDrawnKeyRef.current = drawKey;
+
+      const cw = canvas.width;
+      const ch = canvas.height;
+      ctx.clearRect(0, 0, cw, ch);
+
+      const scale = Math.min(cw / FRAME_W, ch / FRAME_H);
+      const dw = FRAME_W * scale;
+      const dh = FRAME_H * scale;
+      const dx = (cw - dw) * 0.5;
+      const dy = (ch - dh) * 0.5;
+
+      ctx.globalAlpha = 1;
+      ctx.drawImage(bmpA, dx, dy, dw, dh);
+      if (blend > 0 && bmpB) {
+        ctx.globalAlpha = blend;
+        ctx.drawImage(bmpB, dx, dy, dw, dh);
+        ctx.globalAlpha = 1;
+      }
+      canvas.dataset.frame = String(idxA);
+    };
+
+    const paintOverlays = (p: number) => {
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = "scaleX(" + p.toFixed(4) + ")";
+      }
+      const pct = Math.round(p * 100);
+      if (progressPctRef.current && pct !== lastPct) {
+        lastPct = pct;
+        progressPctRef.current.textContent = pct + "%";
+      }
+
+      // Price row brightens through the dissection, in step with the smoothed progress.
+      if (priceRowRef.current) {
+        const t = smoothstep(0.42, 0.6, p);
+        priceRowRef.current.style.opacity = (0.55 + 0.45 * t).toFixed(3);
+      }
+
+      // Heading crossfades into the verdict.
+      const v = smoothstep(0.74, 0.84, p);
+      if (titleARef.current) {
+        titleARef.current.style.opacity = (1 - v).toFixed(3);
+        titleARef.current.style.transform = "translateY(" + (-6 * v).toFixed(2) + "px)";
+      }
+      if (titleBRef.current) {
+        titleBRef.current.style.opacity = v.toFixed(3);
+        titleBRef.current.style.transform = "translateY(" + (6 * (1 - v)).toFixed(2) + "px)";
+      }
+
+      // Step cards crossfade their emphasis across the quarter boundaries.
+      const pos = p * 4;
+      for (let i = 0; i < 4; i++) {
+        const card = cardRefs.current[i];
+        if (!card) continue;
+        const dist = Math.abs(pos - (i + 0.5));
+        // 1 inside the step, easing to 0 across the boundary into the neighbour.
+        const active = 1 - smoothstep(0.42, 0.58, dist);
+        card.style.opacity = (0.65 + 0.35 * active).toFixed(3);
+        card.style.transform = "translateY(" + (-3 * active).toFixed(2) + "px)";
+        card.style.borderColor = active > 0.5 ? "var(--border-strong)" : "var(--border-hairline)";
+        card.dataset.active = active > 0.5 ? "true" : "false";
+        const badge = badgeRefs.current[i];
+        if (badge) badge.style.opacity = active.toFixed(3);
+      }
+    };
 
     const sizeCanvas = () => {
       const canvas = canvasRef.current;
@@ -185,37 +234,58 @@ export default function ScrollStory3D() {
       }
     };
 
+    const evictFar = () => {
+      const cur = Math.round(smoothProgressRef.current * (TOTAL_FRAMES - 1));
+      for (let i = 0; i < TOTAL_FRAMES; i++) {
+        const bmp = frames[i];
+        if (!bmp || isKeyframe(i)) continue;
+        if (Math.abs(i - cur) > WINDOW) {
+          bmp.close();
+          frames[i] = null;
+        }
+      }
+    };
+
     const loadSingleFrame = (idx: number): Promise<void> => {
-      if (cancelled || framesRef.current[idx]) return Promise.resolve();
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.decoding = "async";
-        img.src = frameUrl(idx);
-        const done = () => {
+      if (cancelled || frames[idx]) return Promise.resolve();
+      const existing = pending.get(idx);
+      if (existing) return existing;
+      const job = (async () => {
+        try {
+          const res = await fetch(frameUrl(idx));
+          if (!res.ok || cancelled) return;
+          const blob = await res.blob();
+          const bmp = await createImageBitmap(blob);
           if (cancelled) {
-            resolve();
+            bmp.close();
             return;
           }
-          framesRef.current[idx] = img;
-          if (idx === 0) {
-            setHasFirstFrame(true);
+          const cur = Math.round(smoothProgressRef.current * (TOTAL_FRAMES - 1));
+          if (!isKeyframe(idx) && Math.abs(idx - cur) > WINDOW + 6) {
+            bmp.close();
+            return;
           }
-          // Redraw immediately if this frame is near the current scroll position
-          const curIdx = Math.round(smoothProgressRef.current * (TOTAL_FRAMES - 1));
-          if (Math.abs(curIdx - idx) <= 8) {
+          frames[idx] = bmp;
+          if (idx === 0) setHasFirstFrame(true);
+          if (Math.abs(cur - idx) <= KEY_STRIDE) {
             drawProgress(smoothProgressRef.current, true);
           }
-          resolve();
-        };
-        img.onload = () => {
-          if (typeof img.decode === "function") {
-            img.decode().then(done, done);
-          } else {
-            done();
-          }
-        };
-        img.onerror = () => resolve();
-      });
+        } catch {
+          /* ignore a failed frame; nearest loaded frame is drawn instead */
+        } finally {
+          pending.delete(idx);
+        }
+      })();
+      pending.set(idx, job);
+      return job;
+    };
+
+    const ensureWindow = () => {
+      const cur = Math.round(targetProgressRef.current * (TOTAL_FRAMES - 1));
+      for (let d = 0; d <= WINDOW; d++) {
+        if (cur - d >= 0 && !frames[cur - d]) void loadSingleFrame(cur - d);
+        if (cur + d < TOTAL_FRAMES && !frames[cur + d]) void loadSingleFrame(cur + d);
+      }
     };
 
     const startProgressivePreload = async () => {
@@ -228,45 +298,56 @@ export default function ScrollStory3D() {
       const worker = async () => {
         while (!cancelled && cursor < order.length) {
           const nextIdx = order[cursor++];
+          // Non-keyframes far from the playhead are decoded later, on demand.
+          const cur = Math.round(targetProgressRef.current * (TOTAL_FRAMES - 1));
+          if (!isKeyframe(nextIdx) && Math.abs(nextIdx - cur) > WINDOW + 6) continue;
           await loadSingleFrame(nextIdx);
-          if (isMobile) await new Promise((r) => setTimeout(r, 12));
+          if (isMobile) await new Promise((r) => setTimeout(r, 8));
         }
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+      evictFar();
     };
 
-    // Always fetch frame 0 right away (low priority) so first paint has a crisp frame
-    loadSingleFrame(0);
+    void loadSingleFrame(0);
 
-    // Demand-driven rAF: runs ONLY while smoothing toward targetProgress, stops at 0 idle CPU!
+    // Critically damped spring, single rAF loop, idle once settled.
+    const OMEGA = 16;
     const tick = (now: number) => {
       if (cancelled) {
         animRaf = 0;
         return;
       }
-      const dt = lastTickMs ? Math.min(0.08, (now - lastTickMs) / 1000) : 0.016;
+      const dt = lastTickMs ? Math.min(0.05, (now - lastTickMs) / 1000) : 0.016;
       lastTickMs = now;
 
       const target = targetProgressRef.current;
-      const cur = smoothProgressRef.current;
+      let cur = smoothProgressRef.current;
       const diff = target - cur;
 
-      if (Math.abs(diff) < 0.0004) {
+      if (Math.abs(diff) < 0.00025 && Math.abs(velocity) < 0.002) {
         smoothProgressRef.current = target;
+        velocity = 0;
         drawProgress(target);
+        paintOverlays(target);
         animRaf = 0;
         lastTickMs = 0;
+        evictFar();
         return;
       }
 
-      // Snap on huge jumps (e.g. clicking a step card or programmatic scroll), smooth-damp otherwise
-      const next =
-        Math.abs(diff) > 0.45
-          ? target
-          : cur + diff * (1 - Math.exp(-dt * 18));
-
-      smoothProgressRef.current = next;
-      drawProgress(next);
+      // x'' = -2ω x' - ω² (x - target)
+      const accel = -2 * OMEGA * velocity - OMEGA * OMEGA * (cur - target);
+      velocity += accel * dt;
+      cur += velocity * dt;
+      if ((target - cur) * diff < 0 && Math.abs(target - cur) < 0.002) {
+        // avoid a visible overshoot past the target
+        cur = target;
+        velocity = 0;
+      }
+      smoothProgressRef.current = cur;
+      drawProgress(cur);
+      paintOverlays(cur);
       animRaf = window.requestAnimationFrame(tick);
     };
 
@@ -284,34 +365,10 @@ export default function ScrollStory3D() {
       const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
       const p = Math.max(0, Math.min(1, -rect.top / scrollable));
       targetProgressRef.current = p;
-
-      if (progressBarRef.current) {
-        progressBarRef.current.style.transform = "scaleX(" + p.toFixed(4) + ")";
-      }
-      if (progressPctRef.current) {
-        progressPctRef.current.textContent = Math.round(p * 100) + "%";
-      }
-
-      const nextStage = Math.min(3, Math.floor(p * 4));
-      if (nextStage !== lastStage) {
-        lastStage = nextStage;
-        setStageIdx(nextStage);
-      }
-      const nextPrices = p >= 0.52;
-      if (nextPrices !== lastPrices) {
-        lastPrices = nextPrices;
-        setShowPrices(nextPrices);
-      }
-      const nextVerdict = p >= 0.78;
-      if (nextVerdict !== lastVerdict) {
-        lastVerdict = nextVerdict;
-        setShowVerdict(nextVerdict);
-      }
-
+      ensureWindow();
       kickAnim();
     };
 
-    // Start progressive preload when user approaches the scroll story
     const el = sectionRef.current;
     let obs: IntersectionObserver | null = null;
     if (el && typeof IntersectionObserver !== "undefined") {
@@ -319,18 +376,19 @@ export default function ScrollStory3D() {
         (entries) => {
           if (entries[0]?.isIntersecting) {
             obs?.disconnect();
-            startProgressivePreload();
+            void startProgressivePreload();
           }
         },
         { rootMargin: "600px 0px" }
       );
       obs.observe(el);
     } else {
-      startProgressivePreload();
+      void startProgressivePreload();
     }
 
     sizeCanvas();
     readScroll();
+    paintOverlays(smoothProgressRef.current);
 
     const onResize = () => {
       sizeCanvas();
@@ -346,6 +404,10 @@ export default function ScrollStory3D() {
       if (animRaf) window.cancelAnimationFrame(animRaf);
       window.removeEventListener("scroll", readScroll);
       window.removeEventListener("resize", onResize);
+      for (let i = 0; i < frames.length; i++) {
+        frames[i]?.close();
+        frames[i] = null;
+      }
     };
   }, []);
 
@@ -387,8 +449,24 @@ export default function ScrollStory3D() {
             <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--phosphor)]">
               Scroll Dissection · Specimen 01 / Dolo 650
             </div>
-            <h2 className="font-display mt-1 text-2xl font-extrabold uppercase tracking-tight text-[var(--ink-primary)] sm:text-4xl">
-              {showVerdict ? "Same salt. 59% less." : "Inside a ₹2.28 tablet"}
+            <h2 className="font-display mt-1 grid text-2xl font-extrabold uppercase tracking-tight text-[var(--ink-primary)] sm:text-4xl">
+              {reduced ? (
+                "Same salt. 59% less."
+              ) : (
+                <>
+                  <span ref={titleARef} className="col-start-1 row-start-1 block whitespace-nowrap will-change-[opacity,transform]">
+                    Inside a ₹2.28 tablet
+                  </span>
+                  <span
+                    ref={titleBRef}
+                    aria-hidden="true"
+                    className="col-start-1 row-start-1 block whitespace-nowrap will-change-[opacity,transform]"
+                    style={{ opacity: 0 }}
+                  >
+                    Same salt. 59% less.
+                  </span>
+                </>
+              )}
             </h2>
           </div>
           {!reduced && (
@@ -449,10 +527,9 @@ export default function ScrollStory3D() {
 
             {/* Price comparison row directly below the stage — zero overlap */}
             <div
-              className={
-                "grid grid-cols-2 gap-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-panel-deep)] px-3 py-2.5 transition-opacity duration-300 sm:px-4 " +
-                (showPrices ? "opacity-100" : "opacity-55")
-              }
+              ref={priceRowRef}
+              className="grid grid-cols-2 gap-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-panel-deep)] px-3 py-2.5 sm:px-4"
+              style={{ opacity: reduced ? 1 : 0.55 }}
             >
               <div className="border border-[var(--thermal)]/45 bg-[var(--bg-surface)] px-3 py-2">
                 <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[var(--thermal)]">
@@ -496,18 +573,24 @@ export default function ScrollStory3D() {
           {/* 4-Step Story Beats (clickable to jump to any beat) */}
           <div className="flex flex-col gap-2.5 lg:col-span-5">
             {STEPS.map((s, idx) => {
-              const isActive = idx === stageIdx;
+              const isActive = reduced && idx === stageIdx;
               return (
                 <button
                   key={s.id}
                   type="button"
+                  ref={(node) => {
+                    cardRefs.current[idx] = node;
+                  }}
                   onClick={() => jumpToStep(idx)}
                   className={
-                    "w-full border px-4 py-3.5 text-left transition-all duration-300 " +
-                    (isActive
-                      ? "border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)]"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-panel)]/70 opacity-65 hover:opacity-90")
+                    "w-full border px-4 py-3.5 text-left will-change-[opacity,transform] " +
+                    (reduced
+                      ? isActive
+                        ? "border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-panel)]/70 opacity-65"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-panel)]/70")
                   }
+                  style={reduced ? undefined : { opacity: idx === 0 ? 1 : 0.65 }}
                 >
                   <div className="font-mono-tech flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.15em]">
                     <span
@@ -519,9 +602,17 @@ export default function ScrollStory3D() {
                     >
                       {s.id} // {s.tag}
                     </span>
-                    {isActive && (
-                      <span className="text-[var(--phosphor)]">
-                        {reduced ? "VIEWING" : "ACTIVE"}
+                    {reduced ? (
+                      isActive && <span className="text-[var(--phosphor)]">VIEWING</span>
+                    ) : (
+                      <span
+                        ref={(node) => {
+                          badgeRefs.current[idx] = node;
+                        }}
+                        className="text-[var(--phosphor)]"
+                        style={{ opacity: idx === 0 ? 1 : 0 }}
+                      >
+                        ACTIVE
                       </span>
                     )}
                   </div>
