@@ -8,12 +8,13 @@ import { calculateYearlySavings, clampUnitsPerDay, formatInrWhole } from "@/lib/
 import { playSfx } from "@/lib/sound";
 import { useDose } from "@/components/dose-context";
 import { computePillStacks } from "@/lib/pill-stack-scale";
+import { doseUnitFor, doseUnitWords } from "@/lib/dose-unit";
 
 type Props = {
   brandPricePerUnit: number;
   genericPricePerUnit: number;
   unitLabel: string;
-  /** Dosage form of the medicine; capsules get capsule-shaped pills in the 3D stacks. */
+  /** Dosage form; decides the dose-unit words (tablets / caps). */
   dosageForm?: string;
   /** "panel" stacks the 3D pill stacks under the numbers, for a narrow side column. */
   layout?: "wide" | "panel";
@@ -25,7 +26,7 @@ export default function MedicineYearlyEstimator({
   brandPricePerUnit,
   genericPricePerUnit,
   unitLabel,
-  dosageForm = "tablet",
+  dosageForm,
   layout = "wide",
 }: Props) {
   const [localUnitsPerDay, setLocalUnitsPerDay] = useState<number>(1);
@@ -45,6 +46,7 @@ export default function MedicineYearlyEstimator({
   }
 
   const inr2 = (n: number) => "₹" + n.toFixed(2);
+  const unitWords = doseUnitWords(unitLabel, dosageForm);
   const stackScale = computePillStacks(stats.yearlyBrand, stats.yearlyGeneric, unitsPerDay);
   const panel = layout === "panel";
 
@@ -92,7 +94,7 @@ export default function MedicineYearlyEstimator({
           <div className="mt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-                Typical dose ({unitLabel}s / day)
+                Typical dose ({unitWords.many} / day)
               </span>
               <div className="flex items-center gap-1">
                 <button
@@ -128,7 +130,7 @@ export default function MedicineYearlyEstimator({
                     onClick={() => setDose(p)}
                     className={"font-mono-tech border px-1 py-1.5 text-center text-[11px] font-semibold transition " + (active ? "border-[var(--phosphor)] bg-[var(--phosphor)] text-[var(--phosphor-ink)]" : "border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]")}
                   >
-                    {p} {unitLabel}{p > 1 ? "s" : ""}/day
+                    {p} {doseUnitFor(p, unitWords)}/day
                   </button>
                 );
               })}
@@ -136,7 +138,7 @@ export default function MedicineYearlyEstimator({
           </div>
 
           <p className="mt-4 text-[11px] leading-relaxed text-[var(--ink-muted)]">
-            Estimate only: calculated at {unitsPerDay} {unitLabel}(s)/day × 365 days using current reference MRPs. Actual yearly spend depends on your prescribed course duration.
+            Estimate only: calculated at {unitsPerDay} {doseUnitFor(unitsPerDay, unitWords)}/day × 365 days using current reference MRPs. Actual yearly spend depends on your prescribed course duration.
           </p>
         </div>
 
@@ -145,7 +147,6 @@ export default function MedicineYearlyEstimator({
             brandValue={stats.yearlyBrand}
             genericValue={stats.yearlyGeneric}
             unitsPerDay={unitsPerDay}
-            dosageForm={dosageForm}
             brandLabel={"BRAND " + formatInrWhole(stats.yearlyBrand) + "/yr"}
             genericLabel={"PMBJP " + formatInrWhole(stats.yearlyGeneric) + "/yr"}
           />

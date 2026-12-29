@@ -49,8 +49,3 @@ export function computePillStacks(
     rupeesPerPill: taller / tallerCount,
   };
 }
-
-/** "capsule" gets capsule-shaped pills; everything else gets the round scored tablet. */
-export function pillShapeFor(dosageForm: string | null | undefined): "capsule" | "tablet" {
-  return (dosageForm ?? "").toLowerCase().includes("capsule") ? "capsule" : "tablet";
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computePillStacks, MAX_VISIBLE_PILLS, pillShapeFor } from "./pill-stack-scale";
+import { computePillStacks, MAX_VISIBLE_PILLS } from "./pill-stack-scale";
 
 describe("computePillStacks", () => {
   it("grows the stacks with the daily dose", () => {
@@ -27,11 +27,5 @@ describe("computePillStacks", () => {
 
   it("handles zero cost", () => {
     expect(computePillStacks(0, 0, 1)).toEqual({ brandCount: 0, genericCount: 0, capped: false, rupeesPerPill: 0 });
-  });
-
-  it("picks the pill shape from the dosage form", () => {
-    expect(pillShapeFor("capsule")).toBe("capsule");
-    expect(pillShapeFor("Tablet")).toBe("tablet");
-    expect(pillShapeFor(undefined)).toBe("tablet");
   });
 });

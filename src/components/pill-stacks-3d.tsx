@@ -16,7 +16,6 @@ type Props = {
   genericValue: number;
   /** Daily dose; stack heights grow and shrink with it. */
   unitsPerDay?: number;
-  dosageForm?: string;
   brandLabel?: string;
   genericLabel?: string;
 };
@@ -42,7 +41,6 @@ export default function PillStacks3D({
   brandValue,
   genericValue,
   unitsPerDay = 1,
-  dosageForm = "tablet",
   brandLabel = "BRANDED",
   genericLabel = "JAN AUSHADHI",
 }: Props) {
@@ -53,7 +51,6 @@ export default function PillStacks3D({
   const scale = computePillStacks(brandValue, genericValue, unitsPerDay);
   const { brandCount, genericCount } = scale;
   const countsRef = useRef({ brandCount, genericCount });
-  const shape = (dosageForm ?? "").toLowerCase().includes("capsule") ? "capsule" : "tablet";
 
   // Mount the scene once. Dose changes go through the controller, never a rebuild.
   useEffect(() => {
@@ -143,41 +140,6 @@ export default function PillStacks3D({
             };
           };
 
-          const capsuleParts = (side: "brand" | "generic"): { parts: Part[]; step: number; base: number } => {
-            // Horizontal two-tone capsule: left half + right half, lying along X.
-            const R = 0.17;
-            const L = 0.3;
-            const half = (sign: 1 | -1) => {
-              const cyl = new THREE.CylinderGeometry(R, R, L, 20, 1, true);
-              const dome = new THREE.SphereGeometry(R, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-              dome.translate(0, L, 0);
-              // merge manually via BufferGeometryUtils-free approach: use a group geometry merge
-              const merged = mergeGeos(THREE, [cyl, dome]);
-              merged.rotateZ(sign === 1 ? -Math.PI / 2 : Math.PI / 2);
-              return merged;
-            };
-            const mk = (color: number, emissive: number, ei: number) =>
-              new THREE.MeshPhysicalMaterial({
-                color,
-                emissive,
-                emissiveIntensity: ei,
-                metalness: 0.05,
-                roughness: 0.22,
-                clearcoat: 0.8,
-                clearcoatRoughness: 0.2,
-              });
-            const left = side === "brand" ? mk(0xe0a33a, 0x6b3f05, 0.12) : mk(0x3ce878, 0x16a84a, 0.2);
-            const right = side === "brand" ? mk(0xf3d38a, 0x7a5510, 0.08) : mk(0xa8f5c4, 0x1f8a48, 0.12);
-            return {
-              parts: [
-                { geo: half(-1), mat: left },
-                { geo: half(1), mat: right },
-              ],
-              step: R * 2 * 0.92,
-              base: -0.31 + R,
-            };
-          };
-
           type PillState = {
             y: number; // current offset from target (animation)
             scale: number;
@@ -203,7 +165,7 @@ export default function PillStacks3D({
           const dummy = new THREE.Object3D();
 
           const makeStack = (side: "brand" | "generic", x: number): Stack => {
-            const spec = shape === "capsule" ? capsuleParts(side) : tabletParts(side);
+            const spec = tabletParts(side);
             const meshes = spec.parts.map((p) => {
               const m = new THREE.InstancedMesh(p.geo, p.mat, CAP);
               m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -222,11 +184,7 @@ export default function PillStacks3D({
                 start: 0,
                 dur: 1,
                 mode: "idle",
-                // Capsules stay aligned (slight alternating tilt); tablets spin a little per layer.
-                rot:
-                  shape === "capsule"
-                    ? 0.32 + (i % 2 === 0 ? 0.06 : -0.06)
-                    : i * (side === "brand" ? 0.35 : 0.42),
+                rot: i * (side === "brand" ? 0.35 : 0.42),
                 jx: Math.sin(i * 1.7) * 0.025,
                 jz: Math.cos(i * 1.3) * 0.025,
               });
@@ -245,7 +203,7 @@ export default function PillStacks3D({
               if (!visible) continue;
               const targetY = s.base + i * s.step;
               dummy.position.set(s.x + p.jx, targetY + p.y, p.jz);
-              dummy.rotation.set(0, p.rot, shape === "capsule" ? 0 : 0);
+              dummy.rotation.set(0, p.rot, 0);
               dummy.scale.setScalar(Math.max(0.0001, p.scale));
               dummy.updateMatrix();
               for (const m of s.meshes) m.setMatrixAt(n, dummy.matrix);
@@ -498,7 +456,7 @@ export default function PillStacks3D({
       window.clearTimeout(timer);
       cleanups.forEach((f) => f());
     };
-  }, [shape]);
+  }, []);
 
   // Dose / price changes: hand new counts to the scene.
   const firstRef = useRef(true);
@@ -519,7 +477,6 @@ export default function PillStacks3D({
       data-testid="pill-stacks"
       data-brand-pills={brandCount}
       data-generic-pills={genericCount}
-      data-shape={shape}
     >
       {!ready && (
         <div className="flex h-full w-full items-end justify-center gap-12 px-6 pb-9 pt-6">
@@ -557,26 +514,3 @@ export default function PillStacks3D({
   );
 }
 
-/** Minimal geometry merge (position/normal/uv) so we don't pull in BufferGeometryUtils. */
-function mergeGeos(
-  THREE: typeof import("three"),
-  geos: import("three").BufferGeometry[]
-): import("three").BufferGeometry {
-  const prepared = geos.map((g) => (g.index ? g.toNonIndexed() : g));
-  const names = ["position", "normal", "uv"] as const;
-  const out = new THREE.BufferGeometry();
-  for (const name of names) {
-    const arrays = prepared.map((g) => g.getAttribute(name) as import("three").BufferAttribute | undefined);
-    if (arrays.some((a) => !a)) continue;
-    const size = arrays[0]!.itemSize;
-    const total = arrays.reduce((n, a) => n + a!.array.length, 0);
-    const merged = new Float32Array(total);
-    let off = 0;
-    for (const a of arrays) {
-      merged.set(a!.array as Float32Array, off);
-      off += a!.array.length;
-    }
-    out.setAttribute(name, new THREE.BufferAttribute(merged, size));
-  }
-  return out;
-}
