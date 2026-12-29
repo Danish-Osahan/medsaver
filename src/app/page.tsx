@@ -52,7 +52,7 @@ export default function Home() {
           style={{ animationDelay: "0.05s" }}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-          246,000+ Indian brands · Official Jan Aushadhi (PMBJP) prices
+          246,064 Indian brands · Official Jan Aushadhi (PMBJP) prices
         </span>
 
         <h1

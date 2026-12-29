@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "MedSaver — Compare Indian Medicine Prices & Jan Aushadhi Generics",
   description:
-    "Search 246,000+ Indian branded medicines and compare same-molecule Jan Aushadhi (PMBJP) generic prices per unit. Calculate your family's monthly savings.",
+    "Search 246,064 Indian branded medicines and compare same-molecule Jan Aushadhi (PMBJP) generic prices per unit. Calculate your family's monthly savings.",
 };
 
 export default function RootLayout({

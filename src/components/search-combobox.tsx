@@ -214,7 +214,7 @@ export default function SearchCombobox({
           className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 text-left shadow-2xl dark:border-slate-700 dark:bg-slate-900"
         >
           {loading && (
-            <li className="px-4 py-3 text-sm text-slate-500">Searching 246,000+ medicines…</li>
+            <li className="px-4 py-3 text-sm text-slate-500">Searching 246,064 medicines…</li>
           )}
           {!loading && hits.length === 0 && (
             <li className="px-4 py-3 text-sm text-slate-500">
