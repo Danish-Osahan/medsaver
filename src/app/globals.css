@@ -161,13 +161,11 @@ body {
 @keyframes film-strip-enter {
   from {
     opacity: 0.01;
-    clip-path: inset(0 0 0 3%);
-    transform: translateX(8px);
+    transform: translate3d(8px, 0, 0);
   }
   to {
     opacity: 1;
-    clip-path: inset(0 0 0 0);
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 .film-wipe-enter {
@@ -187,21 +185,11 @@ body {
 @keyframes develop-sharp {
   0% {
     opacity: 0;
-    filter: blur(3px) contrast(1.4);
-    transform: translateX(-6px) skewX(-3deg);
-    clip-path: inset(0 18% 0 0);
-  }
-  45% {
-    opacity: 0.88;
-    filter: blur(0.8px) contrast(1.15);
-    transform: translateX(2px) skewX(1deg);
-    clip-path: inset(0 2% 0 0);
+    transform: translate3d(-8px, 0, 0);
   }
   100% {
     opacity: 1;
-    filter: none;
-    transform: none;
-    clip-path: inset(0 0 0 0);
+    transform: translate3d(0, 0, 0);
   }
 }
 .develop-in {
@@ -264,4 +252,24 @@ body {
   .mascot--loading {
     animation: none !important;
   }
+}
+
+/* Reticle cursor states (driven via data-locked attribute without React re-renders) */
+.reticle-cursor-box {
+  transform: scale(0.9);
+}
+.reticle-cursor-box[data-locked="1"] {
+  transform: scale(1.25);
+}
+.reticle-corner {
+  border-color: var(--phosphor);
+}
+.reticle-dot {
+  background-color: var(--phosphor);
+}
+.reticle-cursor-box[data-locked="1"] .reticle-corner {
+  border-color: var(--thermal);
+}
+.reticle-cursor-box[data-locked="1"] .reticle-dot {
+  background-color: var(--thermal);
 }

@@ -46,7 +46,7 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col bg-[var(--bg-void)] text-[var(--ink-primary)] selection:bg-[var(--phosphor)] selection:text-[var(--phosphor-ink)]">
         <ReticleCursor />
-        <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-void)]/90 backdrop-blur-md">
+        <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-void)]/95">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
             <Link
               href="/"

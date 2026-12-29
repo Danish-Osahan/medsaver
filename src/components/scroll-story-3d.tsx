@@ -3,41 +3,35 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { readCurrentTheme, THEME_CHANGE_EVENT, type ThemeMode } from "@/lib/theme";
-
-function canRun3D(): boolean {
-  if (typeof window === "undefined") return false;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-  if (typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 2) {
-    return false;
-  }
-  try {
-    const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
+import {
+  createAdaptiveDpr,
+  disposeObject3D,
+  getInitialDpr,
+  getQualityTier,
+  loadCachedGlb,
+  registerManagedScene,
+} from "@/lib/perf-3d";
 
 const STEPS = [
   {
     id: "01",
-    tag: "BRANDED SHELL",
-    title: "Dolo 650 Tablet",
-    body: "You pay ₹2.28 per tablet at retail MRP for Paracetamol 650 mg — packaging, brand recall, and distribution margin.",
+    tag: "BRANDED SEAL",
+    title: "What you pay for at the counter",
+    body: "Branded Dolo 650 sells at ₹2.28 per tablet — packaged in retail branding and distributor margins.",
     accent: "thermal" as const,
   },
   {
     id: "02",
-    tag: "OPTICAL SPLIT",
-    title: "Same active molecule",
-    body: "Crack the shell open: inside is C₈H₉NO₂ (Paracetamol 650 mg), immediate release. Identical chemical structure and strength.",
+    tag: "DISSECTION",
+    title: "Crack the shell open",
+    body: "Strip away the brand name and foil. Inside every tablet is one active pharmaceutical salt: Paracetamol IP 650 mg.",
     accent: "phosphor" as const,
   },
   {
     id: "03",
-    tag: "PRICE DISSECTION",
-    title: "₹2.28 vs ₹0.94 per tablet",
-    body: "PMBJP Jan Aushadhi generic #511 carries the exact same 650 mg salt at ₹0.94/tab (₹14.07 for 15 tablets).",
+    tag: "MOLECULAR MATCH",
+    title: "Identical salt. Identical strength.",
+    body: "MedSaver matches exact salt composition, strength, and release form (IR/SR/ER) against the official PMBJP Jan Aushadhi catalog.",
     accent: "phosphor" as const,
   },
   {
@@ -52,8 +46,14 @@ const STEPS = [
 export default function ScrollStory3D() {
   const sectionRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const progressPctRef = useRef<HTMLSpanElement>(null);
   const progressRef = useRef(0);
-  const [progress, setProgress] = useState(0);
+
+  // Only discrete stage transitions (0..3) trigger React renders — ZERO setState per scroll pixel!
+  const [stageIdx, setStageIdx] = useState(0);
+  const [showPrices, setShowPrices] = useState(false);
+  const [showVerdict, setShowVerdict] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [ready3d, setReady3d] = useState(false);
 
@@ -61,42 +61,83 @@ export default function ScrollStory3D() {
     if (typeof window === "undefined") return;
     const rm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setReduced(rm);
-    if (rm) return;
+    if (rm) {
+      setShowPrices(true);
+      setShowVerdict(true);
+      return;
+    }
 
-    const updateProgress = () => {
+    let scrollRaf = 0;
+    let lastStage = 0;
+    let lastPrices = false;
+    let lastVerdict = false;
+
+    const applyScroll = () => {
+      scrollRaf = 0;
       const el = sectionRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
       const p = Math.max(0, Math.min(1, -rect.top / scrollable));
       progressRef.current = p;
-      setProgress(p);
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = "scaleX(" + p.toFixed(4) + ")";
+      }
+      if (progressPctRef.current) {
+        progressPctRef.current.textContent = Math.round(p * 100) + "%";
+      }
+
+      const nextStage = Math.min(3, Math.floor(p * 4));
+      if (nextStage !== lastStage) {
+        lastStage = nextStage;
+        setStageIdx(nextStage);
+      }
+      const nextPrices = p >= 0.52;
+      if (nextPrices !== lastPrices) {
+        lastPrices = nextPrices;
+        setShowPrices(nextPrices);
+      }
+      const nextVerdict = p >= 0.78;
+      if (nextVerdict !== lastVerdict) {
+        lastVerdict = nextVerdict;
+        setShowVerdict(nextVerdict);
+      }
     };
 
-    updateProgress();
-    window.addEventListener("scroll", updateProgress, { passive: true });
-    window.addEventListener("resize", updateProgress, { passive: true });
+    const onScroll = () => {
+      if (!scrollRaf) scrollRaf = window.requestAnimationFrame(applyScroll);
+    };
+
+    applyScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
     return () => {
-      window.removeEventListener("scroll", updateProgress);
-      window.removeEventListener("resize", updateProgress);
+      if (scrollRaf) window.cancelAnimationFrame(scrollRaf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
     };
   }, []);
 
   useEffect(() => {
     const container = hostRef.current;
-    if (!container || !canRun3D()) return;
+    const section = sectionRef.current;
+    if (!container || !section) return;
+    const tier = getQualityTier();
+    if (tier === "static") return;
 
     let disposed = false;
+    let booted = false;
     let rafId = 0;
+    let isActive = false;
     const cleanups: Array<() => void> = [];
 
     const boot = () => {
-      Promise.all([
-        import("three"),
-        import("three/examples/jsm/loaders/GLTFLoader.js"),
-        import("three/examples/jsm/loaders/DRACOLoader.js"),
-      ])
-        .then(async ([THREE, { GLTFLoader }, { DRACOLoader }]) => {
+      if (booted || disposed) return;
+      booted = true;
+
+      import("three")
+        .then(async (THREE) => {
           if (disposed || !container) return;
 
           const width = container.clientWidth || 460;
@@ -107,12 +148,13 @@ export default function ScrollStory3D() {
           const camera = new THREE.PerspectiveCamera(31, width / height, 0.1, 100);
           camera.position.set(0, 0.06, isMobile ? 6.5 : 5.6);
 
+          const initialDpr = getInitialDpr(tier);
           const renderer = new THREE.WebGLRenderer({
-            antialias: true,
+            antialias: tier === "high",
             alpha: true,
-            powerPreference: "high-performance",
+            powerPreference: "default",
           });
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+          renderer.setPixelRatio(initialDpr);
           renderer.setSize(width, height);
           renderer.toneMapping = THREE.ACESFilmicToneMapping;
           renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -122,43 +164,43 @@ export default function ScrollStory3D() {
           renderer.domElement.style.width = "100%";
           renderer.domElement.style.height = "100%";
 
-          // Studio environment reflection
-          const pmrem = new THREE.PMREMGenerator(renderer);
-          const envScene = new THREE.Scene();
-          envScene.background = new THREE.Color(0x0c1310);
-          const stripGeo = new THREE.PlaneGeometry(6.2, 0.9);
-          const s1 = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.2, 1.5) }));
-          s1.position.set(0, 4.4, 2.5);
-          s1.lookAt(0, 0, 0);
-          envScene.add(s1);
-          const s2 = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 2.6, 1.3) }));
-          s2.position.set(4.6, 0.2, 1.2);
-          s2.lookAt(0, 0, 0);
-          envScene.add(s2);
-          const envRT = pmrem.fromScene(envScene, 0.04);
-          scene.environment = envRT.texture;
+          let envRT: import("three").WebGLRenderTarget | null = null;
+          if (tier === "high") {
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            const envScene = new THREE.Scene();
+            envScene.background = new THREE.Color(0x0c1310);
+            const s1 = new THREE.Mesh(
+              new THREE.PlaneGeometry(6.2, 0.9),
+              new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.2, 1.5) })
+            );
+            s1.position.set(0, 4.4, 2.5);
+            s1.lookAt(0, 0, 0);
+            envScene.add(s1);
+            const s2 = new THREE.Mesh(
+              new THREE.PlaneGeometry(4.5, 1.2),
+              new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 2.6, 1.3) })
+            );
+            s2.position.set(4.6, 0.2, 1.2);
+            s2.lookAt(0, 0, 0);
+            envScene.add(s2);
+            envRT = pmrem.fromScene(envScene, 0.04);
+            scene.environment = envRT.texture;
+            disposeObject3D(envScene);
+            pmrem.dispose();
+          }
 
-          const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
-          key.position.set(3.2, 4.6, 4.0);
+          const key = new THREE.DirectionalLight(0xfff4e0, tier === "high" ? 2.3 : 2.8);
+          key.position.set(3.2, 4.5, 4.8);
           scene.add(key);
-          const rim = new THREE.DirectionalLight(0x6bff8e, 1.4);
-          rim.position.set(-3.4, -1.8, -3.2);
+          const rim = new THREE.DirectionalLight(0x6bff8e, 1.8);
+          rim.position.set(-4.2, 1.2, -3.5);
           scene.add(rim);
-          const hemi = new THREE.HemisphereLight(0xdff5e6, 0x101c15, 0.65);
+          const hemi = new THREE.HemisphereLight(0xeef8f2, 0x0c1711, 0.75);
           scene.add(hemi);
 
           const applyLightTheme = (mode: ThemeMode) => {
-            if (mode === "light") {
-              renderer.toneMappingExposure = 1.05;
-              hemi.intensity = 1.25;
-              key.intensity = 2.4;
-              rim.intensity = 1.1;
-            } else {
-              renderer.toneMappingExposure = 0.85;
-              hemi.intensity = 0.55;
-              key.intensity = 2.1;
-              rim.intensity = 1.4;
-            }
+            renderer.toneMappingExposure = mode === "light" ? 1.12 : 0.92;
+            hemi.intensity = mode === "light" ? 1.35 : 0.65;
           };
           applyLightTheme(readCurrentTheme());
           const onTheme = (e: Event) => {
@@ -169,13 +211,10 @@ export default function ScrollStory3D() {
           const stage = new THREE.Group();
           scene.add(stage);
 
-          const dracoLoader = new DRACOLoader();
-          dracoLoader.setDecoderPath("/draco/");
-          const gltfLoader = new GLTFLoader();
-          gltfLoader.setDRACOLoader(dracoLoader);
-          const gltf = await gltfLoader.loadAsync("/models/capsule-hero.glb");
+          // Shared cached GLB — zero duplicate download or Draco decode
+          const gltfScene = await loadCachedGlb("/models/capsule-hero.glb");
           if (disposed) {
-            dracoLoader.dispose();
+            envRT?.dispose();
             renderer.dispose();
             return;
           }
@@ -188,34 +227,33 @@ export default function ScrollStory3D() {
           const bodyGroup = new THREE.Group();
           capsulePivot.add(capGroup, bodyGroup);
 
-          const goldCapMat = new THREE.MeshPhysicalMaterial({
-            color: new THREE.Color(0xd99a2b),
-            metalness: 0.24,
-            roughness: 0.10,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.04,
+          // Single-pass gold lacquer & translucent phosphor gelatin (NO transmission pass!)
+          const goldCapMat = new THREE.MeshStandardMaterial({
+            color: 0xd99a2b,
+            emissive: 0x3a2206,
+            emissiveIntensity: 0.16,
+            metalness: 0.52,
+            roughness: 0.18,
             envMapIntensity: 1.25,
           });
-          const greenBodyMat = new THREE.MeshPhysicalMaterial({
-            color: new THREE.Color(0x3ce878),
-            metalness: 0.0,
-            roughness: 0.07,
-            transmission: 0.80,
-            thickness: 0.34,
-            ior: 1.50,
-            attenuationColor: new THREE.Color(0x16a84a),
-            attenuationDistance: 1.4,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.03,
+          const greenBodyMat = new THREE.MeshStandardMaterial({
+            color: 0x3ce878,
+            emissive: 0x0a6b28,
+            emissiveIntensity: 0.36,
+            metalness: 0.08,
+            roughness: 0.12,
+            envMapIntensity: 1.1,
+            transparent: true,
+            opacity: 0.56,
+            depthWrite: false,
           });
 
-          const meshes: import("three").Object3D[] = [];
-          gltf.scene.traverse((obj) => {
-            if ((obj as import("three").Mesh).isMesh) meshes.push(obj);
+          const meshes: import("three").Mesh[] = [];
+          gltfScene.traverse((obj) => {
+            if ((obj as import("three").Mesh).isMesh) meshes.push(obj as import("three").Mesh);
           });
 
-          for (const obj of meshes) {
-            const mesh = obj as import("three").Mesh;
+          for (const mesh of meshes) {
             const n = mesh.name;
             if (n.includes("Cap_Amber")) {
               mesh.material = goldCapMat;
@@ -228,7 +266,7 @@ export default function ScrollStory3D() {
             }
           }
 
-          // Paracetamol molecule core whose atoms separate smoothly in Stage 3
+          // Paracetamol molecule core (fast MeshStandardMaterial)
           const molGroup = new THREE.Group();
           stage.add(molGroup);
           const atomDefs = [
@@ -244,18 +282,21 @@ export default function ScrollStory3D() {
             { p: [0.54, -0.68, 0.02], c: 0xffb547, r: 0.095 },
           ];
           const atomMeshes: Array<{ mesh: import("three").Mesh; base: import("three").Vector3 }> = [];
-          const sphereGeo = new THREE.SphereGeometry(1, 20, 16);
+          const sphereGeo = new THREE.SphereGeometry(1, 14, 12);
+          const matCache = new Map<number, import("three").MeshStandardMaterial>();
           for (const a of atomDefs) {
-            const m = new THREE.Mesh(
-              sphereGeo,
-              new THREE.MeshPhysicalMaterial({
+            let mat = matCache.get(a.c);
+            if (!mat) {
+              mat = new THREE.MeshStandardMaterial({
                 color: a.c,
                 emissive: a.c,
                 emissiveIntensity: 0.35,
-                roughness: 0.18,
-                clearcoat: 0.9,
-              })
-            );
+                roughness: 0.2,
+                metalness: 0.1,
+              });
+              matCache.set(a.c, mat);
+            }
+            const m = new THREE.Mesh(sphereGeo, mat);
             m.scale.setScalar(a.r);
             const base = new THREE.Vector3(a.p[0], a.p[1], a.p[2]);
             m.position.copy(base);
@@ -263,12 +304,27 @@ export default function ScrollStory3D() {
             atomMeshes.push({ mesh: m, base });
           }
 
-          // Orbital spectrometer ring
+          const ringGeo = new THREE.TorusGeometry(1.48, 0.011, 10, 64);
+          // Fade lower arc via vertex colors so the ring never fights bottom UI chrome
+          const posAttr = ringGeo.attributes.position;
+          const colors = new Float32Array(posAttr.count * 3);
+          const cBright = new THREE.Color(0x6bff8e);
+          const cDim = new THREE.Color(0x0b1a12);
+          for (let i = 0; i < posAttr.count; i++) {
+            const y = posAttr.getY(i);
+            const tFade = Math.max(0, Math.min(1, (y + 1.1) / 2.2));
+            const c = cDim.clone().lerp(cBright, tFade * tFade);
+            colors[i * 3] = c.r;
+            colors[i * 3 + 1] = c.g;
+            colors[i * 3 + 2] = c.b;
+          }
+          ringGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
           const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(1.75, 0.012, 12, 96),
-            new THREE.MeshBasicMaterial({ color: 0x6bff8e, transparent: true, opacity: 0.32 })
+            ringGeo,
+            new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.36 })
           );
           ring.rotation.x = Math.PI * 0.42;
+          ring.position.y = 0.08;
           stage.add(ring);
 
           const onResize = () => {
@@ -281,31 +337,44 @@ export default function ScrollStory3D() {
           };
           window.addEventListener("resize", onResize);
 
-          const clock = new THREE.Clock();
           let smoothP = progressRef.current;
+          let lastTime = performance.now();
+          let elapsed = 0;
 
-          const tick = () => {
-            if (disposed) return;
+          const dprGovernor = createAdaptiveDpr(renderer, initialDpr, () => {
+            if (!disposed) {
+              disposed = true;
+              window.cancelAnimationFrame(rafId);
+              setReady3d(false);
+            }
+          });
+
+          const tick = (now: number) => {
+            if (disposed || !isActive) {
+              rafId = 0;
+              return;
+            }
             rafId = window.requestAnimationFrame(tick);
-            const delta = Math.min(0.25, clock.getDelta());
-            const t = clock.elapsedTime;
+
+            const dtMs = Math.min(100, now - lastTime);
+            lastTime = now;
+            dprGovernor.sample(dtMs);
+            const delta = dtMs / 1000;
+            elapsed += delta;
+            const t = elapsed;
+
             const diff = progressRef.current - smoothP;
             smoothP = Math.abs(diff) > 0.35 ? progressRef.current : smoothP + diff * (1 - Math.exp(-delta * 10));
 
-            // Stage 1 (0..0.3): rotate capsule 180 deg while sealed
-            // Stage 2 (0.25..0.6): split halves apart
-            // Stage 3 (0.52..0.85): molecule expands & separates
             const splitFactor = Math.max(0, Math.min(1, (smoothP - 0.22) / 0.36));
             const expandFactor = Math.max(0, Math.min(1, (smoothP - 0.50) / 0.32));
 
             stage.rotation.y = smoothP * Math.PI * 1.35 + Math.sin(t * 0.5) * 0.08;
             stage.rotation.x = 0.14 + Math.sin(smoothP * Math.PI) * 0.18;
 
-            // Capsule halves glide apart along local Y (which is world X after -90deg Z rotation)
             capGroup.position.y = splitFactor * 0.92;
             bodyGroup.position.y = -splitFactor * 0.92;
 
-            // Molecule reveals and separates cleanly
             const molScale = 0.18 + splitFactor * 0.92 + expandFactor * 0.18;
             molGroup.scale.setScalar(molScale);
             molGroup.rotation.y = t * 0.8 + smoothP * 2.4;
@@ -320,33 +389,57 @@ export default function ScrollStory3D() {
 
             renderer.render(scene, camera);
           };
-          tick();
+
+          renderer.render(scene, camera);
           setReady3d(true);
 
+          const unregister = registerManagedScene(container, (active) => {
+            isActive = active;
+            if (active && !disposed && !rafId) {
+              lastTime = performance.now();
+              rafId = window.requestAnimationFrame(tick);
+            } else if (!active && rafId) {
+              window.cancelAnimationFrame(rafId);
+              rafId = 0;
+            }
+          });
+
           cleanups.push(() => {
-            window.cancelAnimationFrame(rafId);
+            unregister();
+            if (rafId) window.cancelAnimationFrame(rafId);
             window.removeEventListener("resize", onResize);
             window.removeEventListener(THEME_CHANGE_EVENT, onTheme);
-            dracoLoader.dispose();
-            envRT.dispose();
-            pmrem.dispose();
+            envRT?.dispose();
+            disposeObject3D(scene);
             renderer.dispose();
           });
         })
         .catch(() => {});
     };
 
-    const timer = window.setTimeout(boot, 180);
+    // Defer creating this WebGL context until the user scrolls near the scroll-story section
+    let bootObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      bootObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            bootObserver?.disconnect();
+            boot();
+          }
+        },
+        { rootMargin: "240px 0px" }
+      );
+      bootObserver.observe(section);
+    } else {
+      boot();
+    }
+
     return () => {
       disposed = true;
-      window.clearTimeout(timer);
+      bootObserver?.disconnect();
       cleanups.forEach((fn) => fn());
     };
   }, []);
-
-  const activeIdx = Math.min(3, Math.floor(progress * 4));
-  const showPrices = reduced || progress >= 0.52;
-  const showVerdict = reduced || progress >= 0.78;
 
   return (
     <section
@@ -370,11 +463,12 @@ export default function ScrollStory3D() {
               <span>SCROLL PROGRESS</span>
               <div className="h-1.5 w-24 overflow-hidden bg-[var(--bg-panel)]">
                 <div
-                  className="h-full bg-[var(--phosphor)] transition-[width] duration-75"
-                  style={{ width: Math.round(progress * 100) + "%" }}
+                  ref={progressBarRef}
+                  className="h-full w-full origin-left bg-[var(--phosphor)] will-change-transform"
+                  style={{ transform: "scaleX(0)" }}
                 />
               </div>
-              <span className="tabular-nums text-[var(--phosphor)]">{Math.round(progress * 100)}%</span>
+              <span ref={progressPctRef} className="tabular-nums text-[var(--phosphor)]">0%</span>
             </div>
           )}
         </div>
@@ -397,25 +491,26 @@ export default function ScrollStory3D() {
               )}
               <div ref={hostRef} className="absolute inset-0" aria-hidden="true" />
 
-              {/* Price cards drop in during Stage 3 & 4 */}
-              <div
-                className={"pointer-events-none absolute inset-x-3 bottom-3 grid grid-cols-2 gap-2.5 transition-all duration-500 sm:inset-x-4 sm:bottom-4 " + (showPrices ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0")}
-              >
-                <div className="border border-[var(--thermal)]/50 bg-[var(--bg-surface)]/92 px-3 py-2 backdrop-blur-xs">
-                  <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[var(--thermal)]">
-                    BRANDED · DOLO 650
-                  </div>
-                  <div className="font-mono-tech mt-0.5 text-lg font-bold tabular-nums text-[var(--ink-primary)] sm:text-xl">
-                    ₹2.28<span className="text-[11px] font-normal text-[var(--ink-secondary)]">/tab</span>
-                  </div>
+            </div>
+
+            {/* Price comparison row directly below the 3D stage — zero overlap with capsule or orbital ring */}
+            <div
+              className={"grid grid-cols-2 gap-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-panel-deep)] px-3 py-2.5 transition-opacity duration-300 sm:px-4 " + (showPrices ? "opacity-100" : "opacity-55")}
+            >
+              <div className="border border-[var(--thermal)]/45 bg-[var(--bg-surface)] px-3 py-2">
+                <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[var(--thermal)]">
+                  BRANDED · DOLO 650
                 </div>
-                <div className="border border-[var(--phosphor)]/55 bg-[var(--bg-surface)]/92 px-3 py-2 text-right backdrop-blur-xs">
-                  <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[var(--phosphor)]">
-                    JAN AUSHADHI #511
-                  </div>
-                  <div className="font-mono-tech mt-0.5 text-lg font-bold tabular-nums text-[var(--phosphor)] sm:text-xl">
-                    ₹0.94<span className="text-[11px] font-normal text-[var(--ink-secondary)]">/tab</span>
-                  </div>
+                <div className="font-mono-tech mt-0.5 text-base font-bold tabular-nums text-[var(--ink-primary)] sm:text-xl">
+                  ₹2.28<span className="text-[11px] font-normal text-[var(--ink-secondary)]">/tab</span>
+                </div>
+              </div>
+              <div className="border border-[var(--phosphor)]/50 bg-[var(--bg-surface)] px-3 py-2 text-right">
+                <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[var(--phosphor)]">
+                  JAN AUSHADHI #511
+                </div>
+                <div className="font-mono-tech mt-0.5 text-base font-bold tabular-nums text-[var(--phosphor)] sm:text-xl">
+                  ₹0.94<span className="text-[11px] font-normal text-[var(--ink-secondary)]">/tab</span>
                 </div>
               </div>
             </div>
@@ -444,7 +539,7 @@ export default function ScrollStory3D() {
           {/* 4-Step Story Beats */}
           <div className="flex flex-col gap-2.5 lg:col-span-5">
             {STEPS.map((s, idx) => {
-              const isActive = reduced || idx === activeIdx;
+              const isActive = reduced || idx === stageIdx;
               return (
                 <div
                   key={s.id}

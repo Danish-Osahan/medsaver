@@ -17,28 +17,30 @@ type Props = {
 };
 
 function RollingPct({ target }: { target: number }) {
-  const [shown, setShown] = useState(0);
+  const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
     if (target <= 0) {
-      setShown(0);
+      el.textContent = "0%";
       return;
     }
     if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(target);
+      el.textContent = target + "%";
       return;
     }
     let raf = 0;
     const t0 = performance.now();
     const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / 360);
+      const p = Math.min(1, (now - t0) / 280);
       const ease = 1 - Math.pow(1 - p, 3);
-      setShown(Math.round(target * ease));
+      el.textContent = Math.round(target * ease) + "%";
       if (p < 1) raf = window.requestAnimationFrame(step);
     };
     raf = window.requestAnimationFrame(step);
     return () => window.cancelAnimationFrame(raf);
   }, [target]);
-  return <span className="tabular-nums">{shown}%</span>;
+  return <span ref={ref} className="tabular-nums">{target}%</span>;
 }
 
 export default function SearchCombobox({

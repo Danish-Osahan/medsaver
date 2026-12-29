@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+
+function formatVal(val: number, prefix: string, decimals: number) {
+  const formatted =
+    decimals === 0
+      ? Math.round(val).toLocaleString("en-IN")
+      : val.toFixed(decimals);
+  return prefix + formatted;
+}
 
 export default function CountUp({
   value,
@@ -11,49 +19,46 @@ export default function CountUp({
   prefix?: string;
   decimals?: number;
 }) {
-  const [shown, setShown] = useState(value);
-  const [done, setDone] = useState(false);
+  const spanRef = useRef<HTMLSpanElement>(null);
   const prevRef = useRef(0);
 
   useEffect(() => {
+    const el = spanRef.current;
+    if (!el) return;
+
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) {
-      setShown(value);
-      setDone(true);
+      el.textContent = formatVal(value, prefix, decimals);
       prevRef.current = value;
       return;
     }
+
     const from = prevRef.current;
     const start = performance.now();
-    const duration = 520;
+    const duration = 420;
     let raf = 0;
-    setDone(false);
+    el.classList.remove("countup-pop");
+
     const step = (now: number) => {
       const p = Math.min(1, (now - start) / duration);
       const ease = 1 - Math.pow(1 - p, 3);
-      setShown(from + (value - from) * ease);
+      el.textContent = formatVal(from + (value - from) * ease, prefix, decimals);
       if (p < 1) {
         raf = requestAnimationFrame(step);
       } else {
         prevRef.current = value;
-        setDone(true);
+        el.classList.add("countup-pop");
       }
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [value]);
-
-  const formatted =
-    decimals === 0
-      ? Math.round(shown).toLocaleString("en-IN")
-      : shown.toFixed(decimals);
+  }, [value, prefix, decimals]);
 
   return (
-    <span className={done ? "countup-pop inline-block" : "inline-block"}>
-      {prefix}
-      {formatted}
+    <span ref={spanRef} className="inline-block tabular-nums">
+      {formatVal(value, prefix, decimals)}
     </span>
   );
 }
