@@ -20,12 +20,13 @@ export type PillboxItem = {
 type Props = {
   items: PillboxItem[];
   yearlySaved: number;
+  heightClass?: string;
 };
 
 const PILL_COLORS = [0x6bff8e, 0xffb547, 0x4cc9ff, 0xf472b6, 0xa78bfa, 0x34d399];
 const DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
-export default function Pillbox3D({ items, yearlySaved }: Props) {
+export default function Pillbox3D({ items, yearlySaved, heightClass = "h-[240px] sm:h-[270px]" }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const itemsRef = useRef<PillboxItem[]>(items);
@@ -353,7 +354,7 @@ export default function Pillbox3D({ items, yearlySaved }: Props) {
 
   return (
     <div className="reticle-box overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-surface)]">
-      <div className="stage-radial relative h-[230px] w-full sm:h-[260px]">
+      <div className={"stage-radial relative w-full " + heightClass}>
         {!ready && (
           <div className="flex h-full w-full flex-col items-center justify-center px-4">
             <div className="grid w-full max-w-md grid-cols-7 gap-1.5">

@@ -1,20 +1,23 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 
-/**
- * Scanner reticle cursor driven entirely via DOM refs and on-demand rAF.
- * Zero React setState on pointermove; rAF stops completely when the mouse rests.
- */
+const QUIET_PREFIXES = ["/medicine", "/generic", "/calculator", "/about", "/admin", "/drug"];
+
 export default function ReticleCursor() {
+  const pathname = usePathname();
   const outerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
 
+  const disabled = QUIET_PREFIXES.some((p) => pathname === p || pathname?.startsWith(p + "/"));
+
   useEffect(() => {
+    if (disabled) return;
     if (typeof window === "undefined") return;
-    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!finePointer || reducedMotion) return;
+    const fine = window.matchMedia("(pointer: fine)");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!fine.matches || reduce.matches) return;
 
     const outer = outerRef.current;
     const inner = innerRef.current;
@@ -24,33 +27,26 @@ export default function ReticleCursor() {
     let y = -100;
     let tx = -100;
     let ty = -100;
-    let raf = 0;
     let isVisible = false;
     let isLocked = false;
     let lastTarget: EventTarget | null = null;
+    let raf = 0;
 
-    const tick = () => {
-      const dx = tx - x;
-      const dy = ty - y;
-      x += dx * 0.36;
-      y += dy * 0.36;
+    const loop = () => {
+      raf = 0;
+      x += (tx - x) * 0.24;
+      y += (ty - y) * 0.24;
       outer.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
-      if (Math.abs(dx) > 0.35 || Math.abs(dy) > 0.35) {
-        raf = window.requestAnimationFrame(tick);
-      } else {
-        x = tx;
-        y = ty;
-        outer.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
-        raf = 0;
+      if (Math.abs(tx - x) > 0.35 || Math.abs(ty - y) > 0.35) {
+        raf = window.requestAnimationFrame(loop);
       }
     };
 
     const schedule = () => {
-      if (!raf) raf = window.requestAnimationFrame(tick);
+      if (!raf) raf = window.requestAnimationFrame(loop);
     };
 
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
       tx = e.clientX;
       ty = e.clientY;
       if (!isVisible) {
@@ -88,7 +84,9 @@ export default function ReticleCursor() {
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("mouseleave", onLeave);
     };
-  }, []);
+  }, [disabled]);
+
+  if (disabled) return null;
 
   return (
     <div

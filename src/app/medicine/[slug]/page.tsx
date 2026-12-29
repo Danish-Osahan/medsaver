@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getMedicine } from "@/lib/drugs";
 import MoleculeSection from "@/components/molecules";
-import MedicineYearlyEstimator from "@/components/medicine-yearly-estimator";
+import MedicineYearlyEstimator, { MedicineShareAction } from "@/components/medicine-yearly-estimator";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
 import ReportPriceButton from "@/components/report-price-button";
 import NppaCeiling from "@/components/nppa-ceiling";
@@ -12,8 +12,6 @@ import { getNppaCeilingFor } from "@/lib/nppa-queries";
 import { getClassAlternatives } from "@/lib/alternatives-queries";
 import SameMedicinePrices from "@/components/same-medicine-prices";
 import { DoseProvider } from "@/components/dose-context";
-import PriceDetail from "@/components/price-detail";
-import { priceDetail, savingDetail } from "@/lib/price-detail";
 import { loadPriceComparison } from "@/lib/price-compare-queries";
 
 export const dynamic = "force-dynamic";
@@ -33,12 +31,16 @@ export async function generateMetadata({
       ? "Branded price " + inr(med.pricePerUnit) + "/" + med.unitLabel
       : "Branded MRP not listed";
   const janBit = jan
-    ? "; Jan Aushadhi " + inr(jan.pricePerUnit) + "/" + jan.unitLabel +
+    ? "; Jan Aushadhi " +
+      inr(jan.pricePerUnit) +
+      "/" +
+      jan.unitLabel +
       (med.pricePerUnit > 0 && jan.pricePerUnit < med.pricePerUnit
         ? " (" + Math.round(((med.pricePerUnit - jan.pricePerUnit) / med.pricePerUnit) * 100) + "% lower)"
         : "")
     : ".";
-  const description = med.name + ": " + priceBit + janBit + " Same salt, strength and form. Informational only.";
+  const description =
+    med.name + ": " + priceBit + janBit + " Same salt, strength and form. Informational only.";
   const image = "/api/share-card?medicine=" + encodeURIComponent(med.slug);
   return {
     title,
@@ -105,253 +107,54 @@ export default async function MedicinePage({
     year: "numeric",
   });
 
-  const saves = Boolean(bestJan && bestJan.savingsPerUnit > 0);
-  const jaBarPct = bestJan
-    ? Math.max(6, Math.min(100, Math.round((bestJan.pricePerUnit / Math.max(0.01, med.pricePerUnit)) * 100)))
-    : 100;
-
   return (
-    <main className="film-wipe-enter mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-8 sm:py-10">
+    <main className="film-wipe-enter mx-auto w-full max-w-[1080px] flex-1 px-4 py-6 sm:px-8 sm:py-10">
       <DoseProvider>
-      {/* Top utility strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="font-mono-tech inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[var(--ink-secondary)] transition hover:text-[var(--phosphor)]"
-        >
-          ← Scan another medicine
-        </Link>
-        <Link
-          href={`/calculator?add=${encodeURIComponent(med.slug)}`}
-          className="font-mono-tech inline-flex items-center gap-1.5 border border-[var(--phosphor)] bg-[var(--phosphor)] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-[var(--phosphor-ink)] transition hover:bg-[var(--phosphor-hover)]"
-        >
-          + Add to My Medicines
-        </Link>
-      </div>
-
-      {med.isNti && (
-        <div className="mt-6">
-          <NtiCaution molecules={med.ntiMolecules} />
-        </div>
-      )}
-
-      {/* Header: name first, one quiet meta line */}
-      <header className="mt-8 sm:mt-12">
-        <div className="font-mono-tech flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-          <span className="font-bold text-[var(--thermal)]">Branded</span>
-          <span aria-hidden="true">·</span>
-          <span>{FORM_LABEL[med.dosageForm] ?? med.dosageForm}</span>
-          <span aria-hidden="true">·</span>
-          <span>{RELEASE_LABEL[med.releaseType] ?? med.releaseType}</span>
-        </div>
-
-        <h1 className="font-display mt-3 text-[2rem] font-extrabold uppercase leading-[1.02] tracking-tight text-[var(--ink-primary)] sm:text-5xl lg:text-[3.4rem]">
-          {med.name}
-        </h1>
-
-        <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px] text-[var(--ink-secondary)]">
-          <span>
-            Active salt: <span className="font-semibold text-[var(--ink-primary)]">{med.saltComposition}</span>
-          </span>
-          <span aria-hidden="true" className="text-[var(--ink-muted)]">·</span>
-          <span>{med.manufacturer}</span>
-        </p>
-        <p className="font-mono-tech mt-1.5 text-xs text-[var(--ink-muted)]">
-          {priceUnknown ? "MRP not listed" : "Pack MRP " + inr(med.mrp)} · {med.packSizeLabel}
-          {!priceUnknown && " · " + inr(med.pricePerUnit) + "/" + med.unitLabel}
-        </p>
-      </header>
-
-      <div
-        className={
-          "mt-10 grid grid-cols-1 gap-y-12 sm:mt-12 " +
-          (bestJan ? "lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_400px]" : "")
-        }
-      >
-        {/* Primary comparison */}
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-          {bestJan ? (
-            <section
-              data-testid="price-comparison"
-              aria-labelledby="price-comparison-heading"
-              className="border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-5 py-4 sm:px-8">
-                <h2
-                  id="price-comparison-heading"
-                  className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]"
-                >
-                  Price comparison · same salt, strength &amp; form
-                </h2>
-                {saves && (
-                  <span className="font-mono-tech inline-flex shrink-0 items-center whitespace-nowrap border border-[var(--phosphor)]/40 bg-[var(--phosphor-soft)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--phosphor)]">
-                    {bestJan.savingsPct}% lower
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2">
-                {/* Branded */}
-                <div className="px-5 py-6 sm:px-8 sm:py-8">
-                  <div className="font-mono-tech flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--thermal)]">
-                    <span aria-hidden="true" className="inline-block h-2 w-2 bg-[var(--thermal)]" />
-                    Branded price
-                  </div>
-                  <div className="font-mono-tech mt-3 text-[2.6rem] font-bold leading-none tabular-nums tracking-tight text-[var(--thermal)] sm:text-5xl">
-                    {priceUnknown ? (
-                      "Not listed"
-                    ) : (
-                      <PriceDetail
-                        detail={priceDetail({
-                          title: med.name,
-                          kind: "brand",
-                          pricePerUnit: med.pricePerUnit,
-                          unitLabel: med.unitLabel,
-                          packMrp: med.mrp,
-                          packLabel: med.packSizeLabel,
-                          unitsPerDay: 1,
-                        })}
-                      >
-                        {inr(med.pricePerUnit)}
-                        <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{med.unitLabel}</span>
-                      </PriceDetail>
-                    )}
-                  </div>
-                  <p className="font-display mt-4 text-base font-bold leading-snug text-[var(--ink-primary)] sm:text-lg">
-                    {med.name}
-                  </p>
-                  <p className="font-mono-tech mt-1 text-xs text-[var(--ink-muted)]">
-                    {priceUnknown ? "MRP not listed" : "MRP " + inr(med.mrp)} · {med.packSizeLabel}
-                  </p>
-                  <div className="mt-5 h-1.5 w-full bg-[var(--bg-panel)]" aria-hidden="true">
-                    <div className="h-full bg-[var(--thermal)]" style={{ width: "100%" }} />
-                  </div>
-                </div>
-
-                {/* Jan Aushadhi */}
-                <div className="border-t border-[var(--border-hairline)] bg-[var(--phosphor-soft)]/40 px-5 py-6 sm:border-l sm:border-t-0 sm:px-8 sm:py-8">
-                  <div className="font-mono-tech flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
-                    <span aria-hidden="true" className="inline-block h-2 w-2 bg-[var(--phosphor)]" />
-                    Jan Aushadhi price
-                  </div>
-                  <div className="font-mono-tech mt-3 text-[2.6rem] font-bold leading-none tabular-nums tracking-tight text-[var(--phosphor)] sm:text-5xl">
-                    <PriceDetail
-                      detail={priceDetail({
-                        title: bestJan.product,
-                        kind: "jan",
-                        pricePerUnit: bestJan.pricePerUnit,
-                        unitLabel: bestJan.unitLabel,
-                        packMrp: bestJan.mrp,
-                        packLabel: bestJan.unit,
-                        unitsPerDay: 1,
-                        referencePrice: priceUnknown ? null : med.pricePerUnit,
-                        referenceName: med.name,
-                      })}
-                    >
-                      {inr(bestJan.pricePerUnit)}
-                      <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{bestJan.unitLabel}</span>
-                    </PriceDetail>
-                  </div>
-                  <p className="mt-4">
-                    <Link
-                      href={`/generic/${bestJan.code}`}
-                      className="font-display text-base font-bold leading-snug text-[var(--ink-primary)] underline decoration-[var(--phosphor)]/60 underline-offset-4 transition hover:text-[var(--phosphor)] sm:text-lg"
-                    >
-                      {bestJan.product} <span aria-hidden="true">→</span>
-                    </Link>
-                  </p>
-                  <p className="font-mono-tech mt-1 text-xs text-[var(--ink-muted)]">
-                    PMBJP #{bestJan.code} · {bestJan.unit} · PACK MRP {inr(bestJan.mrp)}
-                  </p>
-                  <div className="mt-5 h-1.5 w-full bg-[var(--bg-panel)]" aria-hidden="true">
-                    <div className="h-full bg-[var(--phosphor)]" style={{ width: jaBarPct + "%" }} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--border-hairline)] px-5 py-4 text-sm text-[var(--ink-secondary)] sm:px-8">
-                {saves ? (
-                  <>
-                    <PriceDetail
-                      detail={savingDetail({
-                        title: "Saving per " + med.unitLabel,
-                        brandName: med.name,
-                        brandPricePerUnit: med.pricePerUnit,
-                        janPricePerUnit: bestJan.pricePerUnit,
-                        unitLabel: med.unitLabel,
-                        unitsPerDay: 1,
-                      })}
-                    >
-                      <span className="font-mono-tech text-base font-bold tabular-nums text-[var(--phosphor)]">
-                        Save {inr(bestJan.savingsPerUnit)}/{med.unitLabel}
-                      </span>
-                    </PriceDetail>
-                    <span>
-                      · {bestJan.savingsPct}% lower per {med.unitLabel} with the Jan Aushadhi equivalent
-                    </span>
-                  </>
-                ) : priceUnknown ? (
-                  <span>
-                    Jan Aushadhi lists {bestJan.product} at {inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}. This brand&apos;s MRP is not listed, so no savings figure is shown.
-                  </span>
-                ) : (
-                  <span>
-                    The Jan Aushadhi equivalent is listed at {inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}, which is not
-                    lower than this brand.
-                  </span>
-                )}
-              </div>
-            </section>
-          ) : (
-            <section className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-6 sm:px-8 sm:py-8">
-              <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--thermal)]">
-                Branded price
-              </div>
-              <div className="font-mono-tech mt-3 text-[2.6rem] font-bold leading-none tabular-nums tracking-tight text-[var(--thermal)] sm:text-5xl">
-                {priceUnknown ? "MRP not listed" : inr(med.pricePerUnit)}
-                {!priceUnknown && (
-                  <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{med.unitLabel}</span>
-                )}
-              </div>
-              <p className="mt-5 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                No exact Jan Aushadhi (PMBJP) match found for this exact strength, dosage form, and
-                release profile.
-                {med.cheaperBrands.length > 0 && " See same-composition branded options below."}
-              </p>
-            </section>
-          )}
-
-          {nppa && (
-            <div className="mt-6">
-              <NppaCeiling info={nppa} unitLabel={med.unitLabel} listedPrice={priceUnknown ? null : med.pricePerUnit} />
-            </div>
-          )}
-        </div>
-
-        {/* Yearly savings panel: after NPPA on mobile, sticky right column on desktop */}
-        {bestJan && !priceUnknown && (
-          <aside
-            aria-labelledby="yearly-savings-heading"
-            className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2"
+        {/* Top utility strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] transition hover:text-[var(--phosphor)]"
           >
-            <div className="lg:sticky lg:top-24">
-              <MedicineYearlyEstimator
-                brandName={med.name}
-                janName="Jan Aushadhi"
-                brandPricePerUnit={med.pricePerUnit}
-                genericPricePerUnit={bestJan.pricePerUnit}
-                unitLabel={med.unitLabel}
-                dosageForm={med.dosageForm}
-                layout="panel"
-              />
-            </div>
-          </aside>
+            ← Search another medicine
+          </Link>
+          <Link
+            href={`/calculator?add=${encodeURIComponent(med.slug)}`}
+            className="border border-[var(--phosphor)] bg-[var(--phosphor)] px-4 py-2 text-xs font-bold text-[var(--phosphor-ink)] transition hover:bg-[var(--phosphor-hover)]"
+          >
+            + Add to calculator
+          </Link>
+        </div>
+
+        {med.isNti && (
+          <div className="mt-6">
+            <NtiCaution molecules={med.ntiMolecules} />
+          </div>
         )}
 
-        {/* Detail sections */}
-        <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-2 lg:space-y-16">
-          {/* Same medicine, lower price: Jan Aushadhi + same-composition brands in one ranked list */}
-          {priceComparison && !priceUnknown && (
+        {/* Header: clean name, salt, maker */}
+        <header className="mt-10 sm:mt-12">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--ink-muted)]">
+            <span>{FORM_LABEL[med.dosageForm] ?? med.dosageForm}</span>
+            <span aria-hidden="true">·</span>
+            <span>{RELEASE_LABEL[med.releaseType] ?? med.releaseType}</span>
+          </div>
+
+          <h1 className="font-display mt-2.5 text-3xl font-extrabold leading-[1.05] tracking-tight text-[var(--ink-primary)] sm:text-5xl">
+            {med.name}
+          </h1>
+
+          <p className="mt-3.5 flex flex-col gap-y-0.5 text-[15px] text-[var(--ink-secondary)] sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5">
+            <span className="font-semibold text-[var(--ink-primary)]">{med.saltComposition}</span>
+            <span aria-hidden="true" className="hidden text-[var(--ink-muted)] sm:inline">·</span>
+            <span>{med.manufacturer}</span>
+          </p>
+        </header>
+
+        {/* Full-width vertical flow */}
+        <div className="mt-10 space-y-14 sm:mt-12 sm:space-y-16">
+          {/* Hero: poster-scale savings headline + the three choice cards */}
+          {priceComparison && !priceUnknown ? (
             <SameMedicinePrices
               reference={{
                 kind: "brand",
@@ -367,43 +170,123 @@ export default async function MedicinePage({
               janNotCheaper={priceComparison.janNotCheaper}
               brandBeatsJan={priceComparison.brandBeatsJan}
               ownDoseControl={!bestJan}
+              hero
+            />
+          ) : (
+            <section className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-7 sm:px-8">
+              <div className="text-xs font-semibold text-[var(--thermal)]">Branded price</div>
+              <div className="font-mono-tech mt-3 text-4xl font-bold leading-none tabular-nums tracking-tight text-[var(--thermal)] sm:text-5xl">
+                {priceUnknown ? "MRP not listed" : inr(med.pricePerUnit)}
+                {!priceUnknown && (
+                  <span className="ml-1 text-base font-medium text-[var(--ink-secondary)]">
+                    /{med.unitLabel}
+                  </span>
+                )}
+              </div>
+              {bestJan ? (
+                <p className="mt-4 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Jan Aushadhi lists{" "}
+                  <Link
+                    href={"/generic/" + encodeURIComponent(bestJan.code)}
+                    className="font-semibold text-[var(--phosphor)] underline underline-offset-4"
+                  >
+                    {bestJan.product}
+                  </Link>{" "}
+                  at{" "}
+                  <span className="font-mono-tech font-semibold text-[var(--phosphor)]">
+                    {inr(bestJan.pricePerUnit)}/{bestJan.unitLabel}
+                  </span>
+                  . This brand&apos;s MRP is not listed, so no savings figure is shown.
+                </p>
+              ) : (
+                <p className="mt-4 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  No exact Jan Aushadhi (PMBJP) match found for this exact strength, dosage form, and
+                  release profile.
+                </p>
+              )}
+            </section>
+          )}
+
+          {/* Signature visual: wide "Your year" band with bigger, centered 3D pill stacks */}
+          {bestJan && !priceUnknown && (
+            <MedicineYearlyEstimator
+              brandName={med.name}
+              janName="Jan Aushadhi"
+              brandPricePerUnit={med.pricePerUnit}
+              genericPricePerUnit={bestJan.pricePerUnit}
+              unitLabel={med.unitLabel}
+              dosageForm={med.dosageForm}
             />
           )}
 
+          {/* Calm NPPA ceiling price line */}
+          {nppa && (
+            <NppaCeiling
+              info={nppa}
+              unitLabel={med.unitLabel}
+              listedPrice={priceUnknown ? null : med.pricePerUnit}
+            />
+          )}
+
+          {/* Compact class alternatives */}
           {classAlternatives && <ClassAlternativesSection data={classAlternatives} />}
 
-          {/* Molecular Identity (2D + on-tap 3D) */}
+          {/* Molecular Identity */}
           <MoleculeSection molecule={med.saltComposition} cids={med.cids} />
 
-          {/* Provenance & Report Wrong Price */}
-          <section aria-labelledby="report-heading" className="border-t border-[var(--border-hairline)] pt-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h2 id="report-heading" className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)]">
-                  Spot a wrong price?
-                </h2>
-                <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-                  Tell us and we&apos;ll check this listing against the current MRP.
-                </p>
-                <div className="font-mono-tech mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--ink-muted)]">
-                  <span>SOURCES: PMBJP (PMBI.CO.IN) &amp; INDIAN MEDICINE DATASET</span>
-                  <span>UPDATED: {updatedDate}</span>
+          {/* Bottom utility band: compact Share action + Report wrong price */}
+          <section
+            id="report-wrong-price"
+            aria-labelledby="report-heading"
+            className="border-t border-[var(--border-hairline)] pt-8"
+          >
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:items-start">
+              {bestJan && !priceUnknown && (
+                <div>
+                  <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
+                    Share this comparison
+                  </h2>
+                  <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                    Send a clean savings card with no personal data.
+                  </p>
+                  <div className="mt-4">
+                    <MedicineShareAction
+                      brandPricePerUnit={med.pricePerUnit}
+                      genericPricePerUnit={bestJan.pricePerUnit}
+                    />
+                  </div>
                 </div>
+              )}
+
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2
+                    id="report-heading"
+                    className="font-display text-base font-bold text-[var(--ink-primary)]"
+                  >
+                    Spot a wrong price?
+                  </h2>
+                  <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                    Tell us and we&apos;ll check this listing against the current MRP.
+                  </p>
+                  <p className="mt-3 text-xs text-[var(--ink-muted)]">
+                    Sources: PMBJP (pmbi.co.in) &amp; Indian Medicine Dataset · Updated {updatedDate}
+                  </p>
+                </div>
+                <ReportPriceButton
+                  targetType="medicine"
+                  medicineSlug={med.slug}
+                  medicineName={med.name}
+                  currentMrp={med.mrp}
+                />
               </div>
-              <ReportPriceButton
-                targetType="medicine"
-                medicineSlug={med.slug}
-                medicineName={med.name}
-                currentMrp={med.mrp}
-              />
             </div>
           </section>
         </div>
-      </div>
 
-      <div className="mt-14">
-        <MedicalDisclaimer />
-      </div>
+        <div className="mt-14">
+          <MedicalDisclaimer />
+        </div>
       </DoseProvider>
     </main>
   );

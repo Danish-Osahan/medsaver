@@ -18,6 +18,7 @@ type Props = {
   unitsPerDay?: number;
   brandLabel?: string;
   genericLabel?: string;
+  heightClass?: string;
 };
 
 type StackController = {
@@ -43,6 +44,7 @@ export default function PillStacks3D({
   unitsPerDay = 1,
   brandLabel = "BRANDED",
   genericLabel = "JAN AUSHADHI",
+  heightClass = "h-[240px]",
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<StackController | null>(null);
@@ -473,7 +475,7 @@ export default function PillStacks3D({
 
   return (
     <div
-      className="stage-radial relative h-[220px] w-full overflow-hidden border border-[var(--border-hairline)]"
+      className={"stage-radial relative w-full overflow-hidden border border-[var(--border-hairline)] " + heightClass}
       data-testid="pill-stacks"
       data-brand-pills={brandCount}
       data-generic-pills={genericCount}

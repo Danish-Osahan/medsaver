@@ -37,6 +37,8 @@ type Props = {
   janNotCheaper?: { code: string; product: string; pricePerUnit: number }[];
   brandBeatsJan: boolean;
   ownDoseControl?: boolean;
+  /** When true, renders as the primary hero on /medicine/[slug] with a poster-scale savings headline. */
+  hero?: boolean;
 };
 
 const inr = (n: number) => "₹" + n.toFixed(2);
@@ -72,11 +74,17 @@ function InfoTip({ text, label = "More information" }: { text: string; label?: s
   );
 }
 
-function Price({ value, unit, tone }: { value: number; unit: string; tone: string }) {
+function Price({ value, unit, tone, hero }: { value: number; unit: string; tone: string; hero?: boolean }) {
   return (
-    <div className={"font-mono-tech mt-3 text-[2rem] font-bold leading-none tabular-nums tracking-tight sm:text-[2.25rem] " + tone}>
+    <div
+      className={
+        "font-mono-tech mt-4 font-bold leading-none tabular-nums tracking-tight " +
+        (hero ? "text-[2.35rem] sm:text-[2.75rem] " : "text-[2rem] sm:text-[2.25rem] ") +
+        tone
+      }
+    >
       {inr(value)}
-      <span className="ml-0.5 text-sm font-medium text-[var(--ink-secondary)]">/{unit}</span>
+      <span className="ml-1 text-sm font-medium text-[var(--ink-secondary)]">/{unit}</span>
     </div>
   );
 }
@@ -88,6 +96,7 @@ export default function SameMedicinePrices({
   janNotCheaper = [],
   brandBeatsJan,
   ownDoseControl = false,
+  hero = false,
 }: Props) {
   const dose = useDose();
   const [localDose, setLocalDose] = useState(1);
@@ -109,7 +118,8 @@ export default function SameMedicinePrices({
   }
 
   const cardCount = 1 + (jan ? 1 : 0) + (cards.brand ? 1 : 0);
-  const gridCols = cardCount === 3 ? "sm:grid-cols-3" : cardCount === 2 ? "sm:grid-cols-2" : "sm:grid-cols-1";
+  const gridCols =
+    cardCount === 3 ? "md:grid-cols-3" : cardCount === 2 ? "md:grid-cols-2" : "md:grid-cols-1";
 
   const compareLabel =
     cards.brandCount > 0
@@ -118,57 +128,159 @@ export default function SameMedicinePrices({
 
   const excludedCount = excluded.reduce((s, e) => s + e.count, 0);
 
+  // Primary headline saving for hero mode (prefer Jan Aushadhi when available, else cheapest brand)
+  const headlineTarget = jan ?? cards.brand;
+  const headlineSavePerUnit =
+    headlineTarget && reference.pricePerUnit > headlineTarget.pricePerUnit
+      ? reference.pricePerUnit - headlineTarget.pricePerUnit
+      : 0;
+  const headlineSavePct =
+    headlineSavePerUnit > 0 && reference.pricePerUnit > 0
+      ? Math.round((headlineSavePerUnit / reference.pricePerUnit) * 100)
+      : 0;
+
   return (
     <section data-testid="same-medicine-prices" aria-labelledby="same-medicine-heading">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2
-            id="same-medicine-heading"
-            className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl"
-          >
-            Same medicine, lower price
-          </h2>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">Same salt, strength and form.</p>
-        </div>
-        {ownDoseControl && rows.length > 0 && (
-          <div className="flex items-center gap-1" data-testid="inline-dose">
-            <span className="font-mono-tech mr-1 text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">Dose</span>
-            <button
-              type="button"
-              aria-label="Decrease daily dose"
-              onClick={() => changeDose(unitsPerDay - 0.5)}
-              className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
-            >
-              −
-            </button>
-            <span className="font-mono-tech min-w-[5.5rem] text-center text-xs font-bold tabular-nums text-[var(--ink-primary)]">
-              {doseText(unitsPerDay, unit)}
-            </span>
-            <button
-              type="button"
-              aria-label="Increase daily dose"
-              onClick={() => changeDose(unitsPerDay + 0.5)}
-              className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
-            >
-              +
-            </button>
+      {hero ? (
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            {headlineSavePerUnit > 0 && headlineTarget ? (
+              <>
+                <h2 id="same-medicine-heading" className="sr-only">
+                  Same medicine, lower price
+                </h2>
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <PriceDetail
+                    detail={savingDetail({
+                      title: "Saving with " + (jan ? "Jan Aushadhi" : headlineTarget.name),
+                      brandName: reference.name,
+                      brandPricePerUnit: reference.pricePerUnit,
+                      janPricePerUnit: headlineTarget.pricePerUnit,
+                      unitLabel: unit,
+                      unitsPerDay,
+                      janName: jan ? "Jan Aushadhi" : headlineTarget.name,
+                    })}
+                  >
+                    <span className="font-display text-4xl font-extrabold leading-none tracking-tight text-[var(--phosphor)] sm:text-5xl lg:text-[3.35rem]">
+                      Save {inr(headlineSavePerUnit)}/{unit}
+                    </span>
+                  </PriceDetail>
+                  <span className="text-base font-medium text-[var(--ink-secondary)] sm:text-lg">
+                    {headlineSavePct}% lower {jan ? "with Jan Aushadhi" : "with " + headlineTarget.name}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-[var(--ink-muted)]">
+                  Same active salt, strength and form. Hover or tap any price for the full breakdown.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2
+                  id="same-medicine-heading"
+                  className="font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-3xl"
+                >
+                  Price comparison
+                </h2>
+                <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                  Same salt, strength and form.
+                </p>
+              </>
+            )}
           </div>
-        )}
-      </div>
 
-      <div className={"grid grid-cols-1 gap-3 " + gridCols} data-testid="choice-cards">
+          {ownDoseControl && rows.length > 0 && (
+            <div className="flex items-center gap-1" data-testid="inline-dose">
+              <span className="mr-1.5 text-xs text-[var(--ink-muted)]">Dose</span>
+              <button
+                type="button"
+                aria-label="Decrease daily dose"
+                onClick={() => changeDose(unitsPerDay - 0.5)}
+                className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
+              >
+                −
+              </button>
+              <span className="font-mono-tech min-w-[5.5rem] text-center text-xs font-bold tabular-nums text-[var(--ink-primary)]">
+                {doseText(unitsPerDay, unit)}
+              </span>
+              <button
+                type="button"
+                aria-label="Increase daily dose"
+                onClick={() => changeDose(unitsPerDay + 0.5)}
+                className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
+              >
+                +
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2
+              id="same-medicine-heading"
+              className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl"
+            >
+              Same medicine, lower price
+            </h2>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">Same salt, strength and form.</p>
+          </div>
+          {ownDoseControl && rows.length > 0 && (
+            <div className="flex items-center gap-1" data-testid="inline-dose">
+              <span className="mr-1 text-xs text-[var(--ink-muted)]">Dose</span>
+              <button
+                type="button"
+                aria-label="Decrease daily dose"
+                onClick={() => changeDose(unitsPerDay - 0.5)}
+                className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
+              >
+                −
+              </button>
+              <span className="font-mono-tech min-w-[5.5rem] text-center text-xs font-bold tabular-nums text-[var(--ink-primary)]">
+                {doseText(unitsPerDay, unit)}
+              </span>
+              <button
+                type="button"
+                aria-label="Increase daily dose"
+                onClick={() => changeDose(unitsPerDay + 0.5)}
+                className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
+              >
+                +
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div
+        className={"grid grid-cols-1 " + (hero ? "gap-4 sm:gap-5 " : "gap-3 ") + gridCols}
+        data-testid="choice-cards"
+      >
         {/* Card A: your medicine */}
         <div
           data-testid="card-reference"
-          className={"flex flex-col border p-4 sm:p-5 " + (isGenericPage ? "border-[var(--phosphor)]/40 bg-[var(--phosphor-soft)]/40" : "border-[var(--thermal)]/30 bg-[var(--thermal-soft)]/40")}
+          className={
+            "flex flex-col border " +
+            (hero ? "p-6 sm:p-7 " : "p-4 sm:p-5 ") +
+            (isGenericPage
+              ? "border-[var(--phosphor)]/40 bg-[var(--phosphor-soft)]/40"
+              : "border-[var(--thermal)]/30 bg-[var(--thermal-soft)]/35")
+          }
         >
-          <div className={"font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] " + (isGenericPage ? "text-[var(--phosphor)]" : "text-[var(--thermal)]")}>
+          <div
+            className={
+              "text-xs font-semibold " +
+              (isGenericPage ? "text-[var(--phosphor)]" : "text-[var(--thermal)]")
+            }
+          >
             {isGenericPage ? "This Jan Aushadhi product" : "Your medicine"}
           </div>
-          <div className="font-display mt-2 text-[15px] font-bold leading-snug text-[var(--ink-primary)]">
+          <div className="font-display mt-2 text-lg font-bold leading-snug text-[var(--ink-primary)]">
             {reference.name}
           </div>
-          <div className="mt-auto">
+          <div className="mt-1 text-xs text-[var(--ink-muted)]">
+            MRP {inr(reference.mrp)} · {reference.packLabel}
+          </div>
+          <div className="mt-auto pt-4">
             <PriceDetail
               detail={priceDetail({
                 title: reference.name,
@@ -180,9 +292,14 @@ export default function SameMedicinePrices({
                 unitsPerDay,
               })}
             >
-              <Price value={reference.pricePerUnit} unit={unit} tone={isGenericPage ? "text-[var(--phosphor)]" : "text-[var(--thermal)]"} />
+              <Price
+                value={reference.pricePerUnit}
+                unit={unit}
+                tone={isGenericPage ? "text-[var(--phosphor)]" : "text-[var(--thermal)]"}
+                hero={hero}
+              />
             </PriceDetail>
-            <div className="mt-2 text-sm text-[var(--ink-muted)]">Current price</div>
+            <div className="mt-2.5 text-sm text-[var(--ink-muted)]">Current price</div>
           </div>
         </div>
 
@@ -190,9 +307,12 @@ export default function SameMedicinePrices({
         {jan && (
           <div
             data-testid="card-jan"
-            className="relative flex flex-col border-2 border-[var(--phosphor)] bg-[var(--phosphor-soft)] p-4 sm:p-5"
+            className={
+              "relative flex flex-col border-2 border-[var(--phosphor)] bg-[var(--phosphor-soft)] " +
+              (hero ? "p-6 sm:p-7" : "p-4 sm:p-5")
+            }
           >
-            <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--phosphor)]">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--phosphor)]">
               Govt · Jan Aushadhi
               {brandBeatsJan && (
                 <InfoTip
@@ -203,11 +323,14 @@ export default function SameMedicinePrices({
             </div>
             <Link
               href={jan.href}
-              className="font-display mt-2 text-[15px] font-bold leading-snug text-[var(--ink-primary)] hover:text-[var(--phosphor)]"
+              className="font-display mt-2 text-lg font-bold leading-snug text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
             >
               {jan.name}
             </Link>
-            <div className="mt-auto">
+            <div className="mt-1 text-xs text-[var(--ink-muted)]">
+              MRP {inr(jan.mrp)} · {jan.packLabel}
+            </div>
+            <div className="mt-auto pt-4">
               <PriceDetail
                 detail={priceDetail({
                   title: jan.name,
@@ -221,9 +344,9 @@ export default function SameMedicinePrices({
                   referenceName: reference.name,
                 })}
               >
-                <Price value={jan.pricePerUnit} unit={unit} tone="text-[var(--phosphor)]" />
+                <Price value={jan.pricePerUnit} unit={unit} tone="text-[var(--phosphor)]" hero={hero} />
               </PriceDetail>
-              <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+              <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
                 <PriceDetail
                   detail={savingDetail({
                     title: "Saving with " + jan.name,
@@ -235,7 +358,9 @@ export default function SameMedicinePrices({
                     janName: "Jan Aushadhi",
                   })}
                 >
-                  <span className="font-semibold text-[var(--phosphor)]">Save {rupees(save(jan.pricePerUnit))}/month</span>
+                  <span className="font-semibold text-[var(--phosphor)]">
+                    Save {rupees(save(jan.pricePerUnit))}/month
+                  </span>
                 </PriceDetail>
                 <a
                   href={KENDRA_LOCATOR_URL}
@@ -255,9 +380,12 @@ export default function SameMedicinePrices({
           <div
             data-testid="card-brand"
             data-unverified={cards.brand.unverified ? "true" : "false"}
-            className="flex flex-col border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5"
+            className={
+              "flex flex-col border border-[var(--border-hairline)] bg-[var(--bg-surface)] " +
+              (hero ? "p-6 sm:p-7" : "p-4 sm:p-5")
+            }
           >
-            <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)]">
               Cheapest brand · any chemist
               {cards.brand.unverified && (
                 <InfoTip
@@ -268,11 +396,14 @@ export default function SameMedicinePrices({
             </div>
             <Link
               href={cards.brand.href}
-              className="font-display mt-2 text-[15px] font-bold leading-snug text-[var(--ink-primary)] hover:text-[var(--phosphor)]"
+              className="font-display mt-2 text-lg font-bold leading-snug text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
             >
               {cards.brand.name}
             </Link>
-            <div className="mt-auto">
+            <div className="mt-1 text-xs text-[var(--ink-muted)]">
+              MRP {inr(cards.brand.mrp)} · {cards.brand.packLabel}
+            </div>
+            <div className="mt-auto pt-4">
               <PriceDetail
                 detail={priceDetail({
                   title: cards.brand.name,
@@ -289,9 +420,9 @@ export default function SameMedicinePrices({
                     : undefined,
                 })}
               >
-                <Price value={cards.brand.pricePerUnit} unit={unit} tone="text-[var(--thermal)]" />
+                <Price value={cards.brand.pricePerUnit} unit={unit} tone="text-[var(--thermal)]" hero={hero} />
               </PriceDetail>
-              <div className="mt-2">
+              <div className="mt-2.5">
                 <PriceDetail
                   detail={savingDetail({
                     title: "Saving with " + cards.brand.name,
@@ -314,13 +445,16 @@ export default function SameMedicinePrices({
       </div>
 
       {rows.length === 0 && (
-        <p data-testid="already-cheapest" className="mt-3 text-sm text-[var(--ink-secondary)]">
-          {reference.name} is already the cheapest listing we have for this salt, strength and form.
+        <p className="mt-4 text-sm text-[var(--ink-secondary)]">
+          No cheaper same-composition option found in our catalogue for this exact strength and form.
           {janNotCheaper.length > 0 && (
             <>
               {" "}
               Jan Aushadhi lists{" "}
-              <Link href={"/generic/" + encodeURIComponent(janNotCheaper[0].code)} className="underline underline-offset-2">
+              <Link
+                href={"/generic/" + encodeURIComponent(janNotCheaper[0].code)}
+                className="underline underline-offset-2"
+              >
                 {janNotCheaper[0].product}
               </Link>{" "}
               at {inr(janNotCheaper[0].pricePerUnit)}/{unit}.
@@ -330,18 +464,18 @@ export default function SameMedicinePrices({
       )}
 
       {rows.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2.5">
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-haspopup="dialog"
             data-testid="compare-all-button"
-            className="font-mono-tech border border-[var(--border-strong)] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--phosphor)]"
+            className="border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--ink-primary)] transition hover:border-[var(--phosphor)] hover:text-[var(--phosphor)]"
           >
             {compareLabel} →
           </button>
-          <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]" data-testid="dose-note">
-            Savings at {doseText(unitsPerDay, unit)}
+          <span className="text-xs text-[var(--ink-muted)]" data-testid="dose-note">
+            Monthly savings at {doseText(unitsPerDay, unit)}
             {excludedCount > 0 && (
               <>
                 {" · "}

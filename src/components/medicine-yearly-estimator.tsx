@@ -4,78 +4,127 @@ import { useState } from "react";
 import CountUp from "@/components/count-up";
 import PillStacks3D from "@/components/pill-stacks-3d";
 import ShareSavingsCard from "@/components/share-savings-card";
-import { calculateYearlySavings, clampUnitsPerDay, formatInrWhole } from "@/lib/savings";
-import { playSfx } from "@/lib/sound";
 import { useDose } from "@/components/dose-context";
+import { calculateYearlySavings, clampUnitsPerDay, formatInrWhole } from "@/lib/savings";
 import { computePillStacks } from "@/lib/pill-stack-scale";
 import { doseUnitFor, doseUnitWords } from "@/lib/dose-unit";
+import { playSfx } from "@/lib/sound";
 import PriceDetail from "@/components/price-detail";
 import { savingDetail } from "@/lib/price-detail";
 
+const inr2 = (n: number) => "₹" + n.toFixed(2);
+
 type Props = {
-  brandName?: string;
+  brandName: string;
   janName?: string;
   brandPricePerUnit: number;
   genericPricePerUnit: number;
   unitLabel: string;
-  /** Dosage form; decides the dose-unit words (tablets / caps). */
   dosageForm?: string;
-  /** "panel" stacks the 3D pill stacks under the numbers, for a narrow side column. */
   layout?: "wide" | "panel";
 };
 
 const PRESETS = [0.5, 1, 2, 3];
 
-export default function MedicineYearlyEstimator({
-  brandName,
-  janName,
+export function MedicineShareAction({
   brandPricePerUnit,
   genericPricePerUnit,
-  unitLabel,
-  dosageForm,
-  layout = "wide",
-}: Props) {
-  const [localUnitsPerDay, setLocalUnitsPerDay] = useState<number>(1);
+}: {
+  brandPricePerUnit: number;
+  genericPricePerUnit: number;
+}) {
   const sharedDose = useDose();
-  const unitsPerDay = sharedDose ? sharedDose.unitsPerDay : localUnitsPerDay;
-  const setUnitsPerDay = sharedDose ? sharedDose.setUnitsPerDay : setLocalUnitsPerDay;
+  const unitsPerDay = sharedDose ? sharedDose.unitsPerDay : 1;
   const stats = calculateYearlySavings({
     brandPricePerUnit,
     genericPricePerUnit,
     unitsPerDay,
-    daysPerYear: 365,
+  });
+  if (stats.yearlySaved <= 0) return null;
+  return (
+    <ShareSavingsCard
+      yearlySaved={stats.yearlySaved}
+      savingsPct={stats.savingsPct}
+      medicineCount={1}
+      brandYearly={stats.yearlyBrand}
+      inline
+    />
+  );
+}
+
+export default function MedicineYearlyEstimator({
+  brandName,
+  janName = "Jan Aushadhi",
+  brandPricePerUnit,
+  genericPricePerUnit,
+  unitLabel,
+  dosageForm,
+}: Props) {
+  const sharedDose = useDose();
+  const [localDose, setLocalDose] = useState(1);
+  const unitsPerDay = sharedDose ? sharedDose.unitsPerDay : localDose;
+
+  const stats = calculateYearlySavings({
+    brandPricePerUnit,
+    genericPricePerUnit,
+    unitsPerDay,
   });
 
-  function setDose(next: number) {
-    playSfx("click");
-    setUnitsPerDay(clampUnitsPerDay(next));
-  }
-
-  const inr2 = (n: number) => "₹" + n.toFixed(2);
   const unitWords = doseUnitWords(unitLabel, dosageForm);
   const stackScale = computePillStacks(stats.yearlyBrand, stats.yearlyGeneric, unitsPerDay);
-  const panel = layout === "panel";
+  const isPreset = PRESETS.some((p) => Math.abs(unitsPerDay - p) < 0.01);
+
+  function setDose(v: number) {
+    playSfx("click");
+    const next = clampUnitsPerDay(v);
+    if (sharedDose) sharedDose.setUnitsPerDay(next);
+    else setLocalDose(next);
+  }
+
+  const estimateNote =
+    "Calculated at " +
+    unitsPerDay +
+    " " +
+    doseUnitFor(unitsPerDay, unitWords) +
+    "/day × 365 days using current reference MRPs. Actual yearly spend depends on your prescribed course duration.";
 
   return (
-    <section className="space-y-4" aria-labelledby="yearly-savings-heading">
-      <div
-        className={
-          "grid grid-cols-1 gap-6 border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 " +
-          (panel ? "md:grid-cols-2 lg:grid-cols-1 lg:gap-5" : "md:grid-cols-12 md:items-center")
-        }
-      >
-        <div className={panel ? "min-w-0" : "md:col-span-6"}>
-          <h2
-            id="yearly-savings-heading"
-            className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]"
-          >
-            Estimated yearly savings
-          </h2>
+    <section
+      aria-labelledby="yearly-savings-heading"
+      data-testid="yearly-estimator"
+      className="border-y border-[var(--border-hairline)] py-12 sm:py-16"
+    >
+      <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-12">
+        {/* Left: poster-scale yearly answer + single inline segmented dose control */}
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2
+              id="yearly-savings-heading"
+              className="text-sm font-semibold text-[var(--ink-secondary)]"
+            >
+              Your year at this dose
+            </h2>
+            <span className="group relative inline-flex">
+              <button
+                type="button"
+                aria-label={"How this is calculated: " + estimateNote}
+                className="font-mono-tech inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--border-strong)] text-[10px] leading-none text-[var(--ink-muted)] transition hover:border-[var(--phosphor)] hover:text-[var(--phosphor)] focus:outline-none"
+              >
+                i
+              </button>
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-64 -translate-x-1/2 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs font-normal leading-relaxed text-[var(--ink-primary)] shadow-[var(--shadow-panel)] group-hover:block group-focus-within:block"
+              >
+                {estimateNote}
+              </span>
+            </span>
+          </div>
 
-          <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
             <PriceDetail
               detail={savingDetail({
-                title: "Estimated yearly savings",
+                title: "Estimated yearly saving",
                 brandName,
                 brandPricePerUnit,
                 janPricePerUnit: genericPricePerUnit,
@@ -84,75 +133,47 @@ export default function MedicineYearlyEstimator({
                 janName,
               })}
             >
-              <span className="font-mono-tech text-4xl font-bold tabular-nums tracking-tight text-[var(--phosphor)] sm:text-[2.75rem]">
+              <span className="font-display text-5xl font-extrabold leading-none tabular-nums tracking-tight text-[var(--phosphor)] sm:text-6xl">
                 <CountUp value={Math.round(stats.yearlySaved)} prefix="₹" decimals={0} />
               </span>
             </PriceDetail>
-            <span className="font-mono-tech text-xs uppercase tracking-wider text-[var(--ink-secondary)]">
-              / year saved
-            </span>
+            <span className="text-base font-medium text-[var(--ink-secondary)]">/ year saved</span>
           </div>
 
-          <dl className="font-mono-tech mt-4 grid grid-cols-3 gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs">
-            <div>
-              <dt className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Brand / yr</dt>
-              <dd className="mt-0.5 font-bold tabular-nums text-[var(--thermal)]">{formatInrWhole(stats.yearlyBrand)}</dd>
-            </div>
-            <div>
-              <dt className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Jan Aushadhi / yr</dt>
-              <dd className="mt-0.5 font-bold tabular-nums text-[var(--phosphor)]">{formatInrWhole(stats.yearlyGeneric)}</dd>
-            </div>
-            <div>
-              <dt className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Saved / mo</dt>
-              <dd className="mt-0.5 font-bold tabular-nums text-[var(--phosphor)]">
-                <PriceDetail
-                  label="Details for monthly savings"
-                  detail={savingDetail({
-                    title: "Estimated monthly savings",
-                    brandName,
-                    brandPricePerUnit,
-                    janPricePerUnit: genericPricePerUnit,
-                    unitLabel,
-                    unitsPerDay,
-                    janName,
-                  })}
-                >
-                  {formatInrWhole(stats.monthlySaved)}
-                </PriceDetail>
-              </dd>
-            </div>
-          </dl>
+          <p className="mt-4 text-sm text-[var(--ink-secondary)]">
+            Brand{" "}
+            <span className="font-mono-tech font-semibold tabular-nums text-[var(--thermal)]">
+              {formatInrWhole(stats.yearlyBrand)}
+            </span>
+            /yr → Jan Aushadhi{" "}
+            <span className="font-mono-tech font-semibold tabular-nums text-[var(--phosphor)]">
+              {formatInrWhole(stats.yearlyGeneric)}
+            </span>
+            /yr
+            <span className="whitespace-nowrap text-[var(--ink-muted)]">
+              {" "}
+              · {formatInrWhole(stats.monthlySaved)}/mo
+            </span>
+          </p>
 
-          {/* Dose per day controls */}
-          <div className="mt-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-                Typical dose ({unitWords.many} / day)
+          {/* Single inline segmented dose control */}
+          <div className="mt-7">
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--ink-muted)]">
+                Daily dose ({unitWords.many}/day)
               </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="Decrease daily dose"
-                  onClick={() => setDose(unitsPerDay - 0.5)}
-                  className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]"
-                >
-                  −
-                </button>
-                <span className="font-mono-tech min-w-[3.2rem] text-center text-xs font-bold tabular-nums text-[var(--ink-primary)]">
+              {!isPreset && (
+                <span className="font-mono-tech text-xs font-semibold tabular-nums text-[var(--phosphor)]">
                   {unitsPerDay}/day
                 </span>
-                <button
-                  type="button"
-                  aria-label="Increase daily dose"
-                  onClick={() => setDose(unitsPerDay + 0.5)}
-                  className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]"
-                >
-                  +
-                </button>
-              </div>
+              )}
             </div>
 
-            <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+            <div
+              role="group"
+              aria-label="Daily dose"
+              className="inline-flex max-w-full flex-wrap items-stretch border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
+            >
               {PRESETS.map((p) => {
                 const active = Math.abs(unitsPerDay - p) < 0.01;
                 return (
@@ -161,32 +182,51 @@ export default function MedicineYearlyEstimator({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setDose(p)}
-                    className={"font-mono-tech border px-1 py-1.5 text-center text-[11px] font-semibold transition " + (active ? "border-[var(--phosphor)] bg-[var(--phosphor)] text-[var(--phosphor-ink)]" : "border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]")}
+                    className={
+                      "font-mono-tech min-w-[3.25rem] border-r border-[var(--border-hairline)] px-3.5 py-2.5 text-xs font-semibold tabular-nums transition " +
+                      (active
+                        ? "bg-[var(--phosphor)] text-[var(--phosphor-ink)]"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]")
+                    }
                   >
-                    {p} {doseUnitFor(p, unitWords)}/day
+                    {p}
                   </button>
                 );
               })}
+              <button
+                type="button"
+                aria-label="Decrease daily dose"
+                onClick={() => setDose(unitsPerDay - 0.5)}
+                className="font-mono-tech w-9 border-r border-[var(--border-hairline)] text-sm font-bold text-[var(--ink-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                aria-label="Increase daily dose"
+                onClick={() => setDose(unitsPerDay + 0.5)}
+                className="font-mono-tech w-9 text-sm font-bold text-[var(--ink-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+              >
+                +
+              </button>
             </div>
           </div>
-
-          <p className="mt-4 text-[11px] leading-relaxed text-[var(--ink-muted)]">
-            Estimate only: calculated at {unitsPerDay} {doseUnitFor(unitsPerDay, unitWords)}/day × 365 days using current reference MRPs. Actual yearly spend depends on your prescribed course duration.
-          </p>
         </div>
 
-        <div className={panel ? "min-w-0" : "md:col-span-6"}>
+        {/* Right: bigger, centered 3D Pill Stacks */}
+        <div className="min-w-0">
           <PillStacks3D
             brandValue={stats.yearlyBrand}
             genericValue={stats.yearlyGeneric}
             unitsPerDay={unitsPerDay}
             brandLabel={"BRAND " + formatInrWhole(stats.yearlyBrand) + "/yr"}
             genericLabel={"PMBJP " + formatInrWhole(stats.yearlyGeneric) + "/yr"}
+            heightClass="h-[260px] sm:h-[310px]"
           />
-          <div className="font-mono-tech mt-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+          <div className="font-mono-tech mt-2.5 flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
             <span data-testid="pill-stack-caption">
               {stackScale.capped
-                ? "1 pill ≈ " + formatInrWhole(stackScale.rupeesPerPill) + "/yr · "
+                ? "1 tablet ≈ " + formatInrWhole(stackScale.rupeesPerPill) + "/yr · "
                 : "Yearly cost · "}
               {inr2(brandPricePerUnit) + " vs " + inr2(genericPricePerUnit) + "/" + unitLabel}
             </span>
@@ -194,16 +234,6 @@ export default function MedicineYearlyEstimator({
           </div>
         </div>
       </div>
-
-      {stats.yearlySaved > 0 && (
-        <ShareSavingsCard
-          yearlySaved={stats.yearlySaved}
-          savingsPct={stats.savingsPct}
-          medicineCount={1}
-          brandYearly={stats.yearlyBrand}
-          compact
-        />
-      )}
     </section>
   );
 }

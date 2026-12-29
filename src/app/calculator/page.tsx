@@ -2,10 +2,10 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import SearchCombobox from "@/components/search-combobox";
 import CountUp from "@/components/count-up";
-import Pillbox3D from "@/components/pillbox-3d";
 import ShareSavingsCard from "@/components/share-savings-card";
 import PriceDetail from "@/components/price-detail";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
@@ -13,6 +13,28 @@ import { calculatePortfolioSavings, clampUnitsPerDay, formatInrWhole } from "@/l
 import { portfolioDetail, priceDetail, savingDetail } from "@/lib/price-detail";
 import { playSfx } from "@/lib/sound";
 import type { SearchHit } from "@/lib/drugs";
+
+const DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+
+const Pillbox3D = dynamic(() => import("@/components/pillbox-3d"), {
+  ssr: false,
+  loading: () => (
+    <div className="overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-surface)]">
+      <div className="stage-radial flex h-[250px] w-full flex-col items-center justify-center px-4 sm:h-[290px]">
+        <div className="grid w-full max-w-md grid-cols-7 gap-1.5">
+          {DAYS.map((d) => (
+            <div key={d} className="border border-[var(--border-hairline)] bg-[var(--bg-panel)] py-3 text-center">
+              <div className="font-mono-tech text-[9px] text-[var(--ink-muted)]">{d}</div>
+            </div>
+          ))}
+        </div>
+        <p className="font-mono-tech mt-3 text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+          7-Day Weekly Pillbox
+        </p>
+      </div>
+    </div>
+  ),
+});
 
 const STORAGE_KEY = "medsaver_my_medicines_v1";
 const MAX_ITEMS = 10;
@@ -63,7 +85,6 @@ function CalculatorInner() {
   const searchParams = useSearchParams();
   const [items, setItems] = useState<CalcItem[]>(() => loadStored());
   const [notice, setNotice] = useState<string | null>(null);
-  const [showPillbox, setShowPillbox] = useState(false);
 
   useEffect(() => {
     try {
@@ -162,31 +183,116 @@ function CalculatorInner() {
   ).length;
 
   return (
-    <main className="film-wipe-enter mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+    <main className="film-wipe-enter mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-8 sm:py-12">
       <header>
-        <h1 className="font-display text-3xl font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-4xl">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-5xl">
           Savings calculator
         </h1>
-        <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-          Add the medicines you take, set how many you take a day, and see what you&apos;d save each month with Jan Aushadhi.
+        <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+          Load your weekly medicines to see what you&apos;d save each month with Jan Aushadhi.
         </p>
       </header>
 
-      {/* Step 1: add medicines */}
-      <section aria-labelledby="calc-add-heading" className="mt-8">
-        <h2 id="calc-add-heading" className="text-sm font-semibold text-[var(--ink-primary)]">
-          <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] text-[11px] text-[var(--ink-secondary)]">1</span>
+      {/* Hero visual: 3D Weekly Pillbox at the top, open by default, paired with the savings total */}
+      <section
+        aria-label="Weekly pillbox and savings total"
+        data-testid="calc-hero"
+        className="mt-8 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
+      >
+        <div className="min-w-0" data-testid="calc-pillbox-stage">
+          <Pillbox3D
+            items={items.map((it) => ({
+              slug: it.slug,
+              name: it.name,
+              unitsPerDay: it.unitsPerDay,
+            }))}
+            yearlySaved={stats.yearlySaved}
+            heightClass="h-[250px] sm:h-[290px]"
+          />
+        </div>
+
+        <div
+          data-testid="calc-total"
+          className="flex flex-col justify-center border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-5 sm:px-8 sm:py-7"
+        >
+          {items.length === 0 ? (
+            <>
+              <p className="text-xs font-semibold text-[var(--phosphor)]">Your weekly pillbox</p>
+              <p className="font-display mt-2 text-2xl font-bold leading-snug text-[var(--ink-primary)] sm:text-3xl">
+                Add medicines below to fill your week
+              </p>
+              <p className="mt-2.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                Each medicine drops into Mon–Sun compartments and stacks your yearly savings in coins.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-semibold text-[var(--ink-muted)]">
+                Estimated savings · {items.length} medicine{items.length === 1 ? "" : "s"}
+              </p>
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <PriceDetail
+                  detail={portfolioDetail({
+                    monthlyBrand: stats.monthlyBrand,
+                    monthlyGeneric: stats.monthlyGeneric,
+                    monthlySaved: stats.monthlySaved,
+                    yearlyBrand: stats.yearlyBrand,
+                    yearlyGeneric: stats.yearlyGeneric,
+                    yearlySaved: stats.yearlySaved,
+                    savingsPct: stats.savingsPct,
+                    count: items.length,
+                  })}
+                >
+                  <span className="font-display text-5xl font-extrabold leading-none tabular-nums tracking-tight text-[var(--phosphor)] sm:text-6xl">
+                    <CountUp value={Math.round(stats.monthlySaved)} prefix="₹" decimals={0} />
+                  </span>
+                </PriceDetail>
+                <span className="font-display text-xl font-bold text-[var(--ink-primary)] sm:text-2xl">
+                  /month
+                </span>
+              </div>
+              <p className="mt-2 text-base font-medium text-[var(--ink-secondary)]">
+                {formatInrWhole(stats.yearlySaved)} / year saved
+                {stats.savingsPct > 0 && (
+                  <span className="text-[var(--phosphor)]"> · {stats.savingsPct}% lower</span>
+                )}
+              </p>
+              <p className="mt-4 border-t border-[var(--border-hairline)] pt-4 text-sm text-[var(--ink-secondary)]">
+                Brands{" "}
+                <span className="font-mono-tech font-semibold tabular-nums text-[var(--thermal)]">
+                  {formatInrWhole(stats.monthlyBrand)}
+                </span>
+                /mo → Jan Aushadhi{" "}
+                <span className="font-mono-tech font-semibold tabular-nums text-[var(--phosphor)]">
+                  {formatInrWhole(stats.monthlyGeneric)}
+                </span>
+                /mo
+              </p>
+              {unmatched > 0 && (
+                <p className="mt-2 text-xs text-[var(--ink-muted)]">
+                  {unmatched} medicine{unmatched === 1 ? "" : "s"} with no cheaper Jan Aushadhi match{" "}
+                  {unmatched === 1 ? "is" : "are"} counted at the brand price.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Add medicines */}
+      <section aria-labelledby="calc-add-heading" className="mt-10">
+        <h2 id="calc-add-heading" className="font-display text-lg font-bold text-[var(--ink-primary)]">
           Add your medicines
         </h2>
         <div className="mt-3">
           <SearchCombobox
             variant="inline"
-            placeholder="Search a brand: Telma 40, Pan 40, Dolo 650…"
+            placeholder="Search a brand: Telma 40, Pan 40…"
             onSelect={addFromHit}
             clearOnSelect
           />
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="mr-1 text-xs text-[var(--ink-muted)]">Try</span>
           {QUICK_ADD.map((q) => {
             const added = items.some((it) => it.slug === q.slug);
@@ -196,7 +302,7 @@ function CalculatorInner() {
                 type="button"
                 onClick={() => quickAdd(q.slug)}
                 disabled={added}
-                className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] disabled:cursor-default disabled:opacity-45"
+                className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] disabled:cursor-default disabled:opacity-45"
               >
                 {added ? "✓ " : "+ "}
                 {q.label}
@@ -211,16 +317,7 @@ function CalculatorInner() {
         )}
       </section>
 
-      {items.length === 0 ? (
-        <div className="mt-8 border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-10 text-center">
-          <p className="font-display text-lg font-bold text-[var(--ink-primary)]">
-            Your total will appear here
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-[var(--ink-secondary)]">
-            Add a medicine above, or tap one of the suggestions, to see your monthly and yearly savings.
-          </p>
-        </div>
-      ) : (
+      {items.length > 0 && (
         <>
           {ntiList.length > 0 && (
             <div className="mt-6">
@@ -228,13 +325,12 @@ function CalculatorInner() {
             </div>
           )}
 
-          {/* Step 2: doses, simple rows */}
+          {/* Medicine rows & doses */}
           <section aria-labelledby="calc-list-heading" className="mt-10">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 id="calc-list-heading" className="text-sm font-semibold text-[var(--ink-primary)]">
-                <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] text-[11px] text-[var(--ink-secondary)]">2</span>
-                Set your daily dose
-                <span className="ml-2 font-normal text-[var(--ink-muted)]">
+              <h2 id="calc-list-heading" className="font-display text-lg font-bold text-[var(--ink-primary)]">
+                Your medicines
+                <span className="ml-2 font-sans text-sm font-normal text-[var(--ink-muted)]">
                   {items.length} of {MAX_ITEMS}
                 </span>
               </h2>
@@ -256,7 +352,7 @@ function CalculatorInner() {
                   <li
                     key={it.slug}
                     data-testid="calc-row"
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_7.5rem_auto] sm:gap-x-5"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto_8rem_auto] sm:gap-x-5"
                   >
                     <div className="min-w-0">
                       <div className="flex min-w-0 items-center gap-2">
@@ -284,7 +380,9 @@ function CalculatorInner() {
                             unitsPerDay: it.unitsPerDay,
                           })}
                         >
-                          <span className="text-[var(--thermal)]">{inrExact(it.pricePerUnit)}</span>
+                          <span className="font-mono-tech text-[var(--thermal)]">
+                            {inrExact(it.pricePerUnit)}
+                          </span>
                         </PriceDetail>
                         <span>/{it.unitLabel}</span>
                         {it.janPricePerUnit != null ? (
@@ -301,7 +399,9 @@ function CalculatorInner() {
                                 referenceName: it.name,
                               })}
                             >
-                              <span className="text-[var(--phosphor)]">{inrExact(it.janPricePerUnit)}</span>
+                              <span className="font-mono-tech text-[var(--phosphor)]">
+                                {inrExact(it.janPricePerUnit)}
+                              </span>
                             </PriceDetail>
                             <span>/{it.unitLabel}</span>
                           </>
@@ -311,36 +411,33 @@ function CalculatorInner() {
                       </p>
                     </div>
 
-                    <div className="col-start-1 row-start-2 flex items-center gap-1 sm:col-start-2 sm:row-start-1">
-                      <div className="flex items-center border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-                        <button
-                          type="button"
-                          aria-label={"Decrease daily dose for " + it.name}
-                          onClick={() => updateDose(it.slug, it.unitsPerDay - 0.5)}
-                          className="h-8 w-8 text-base font-semibold text-[var(--ink-secondary)] transition hover:text-[var(--ink-primary)]"
-                        >
-                          −
-                        </button>
-                        <span className="min-w-[3.6rem] text-center text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
-                          {doseText(it.unitsPerDay)}/day
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={"Increase daily dose for " + it.name}
-                          onClick={() => updateDose(it.slug, it.unitsPerDay + 0.5)}
-                          className="h-8 w-8 text-base font-semibold text-[var(--ink-secondary)] transition hover:text-[var(--ink-primary)]"
-                        >
-                          +
-                        </button>
-                      </div>
+                    <div className="flex items-center gap-1" aria-label={"Daily dose for " + it.name}>
+                      <button
+                        type="button"
+                        aria-label={"Decrease daily dose for " + it.name}
+                        onClick={() => updateDose(it.slug, it.unitsPerDay - 0.5)}
+                        className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
+                      >
+                        −
+                      </button>
+                      <span className="font-mono-tech min-w-[3.75rem] text-center text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+                        {doseText(it.unitsPerDay)}/day
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={"Increase daily dose for " + it.name}
+                        onClick={() => updateDose(it.slug, it.unitsPerDay + 0.5)}
+                        className="font-mono-tech h-8 w-8 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-sm font-bold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
+                      >
+                        +
+                      </button>
                     </div>
 
-                    <div className="col-start-2 row-start-1 text-right sm:col-start-3">
-                      {moSave > 0 ? (
+                    <div className="col-start-1 row-start-2 sm:col-start-3 sm:row-start-1 sm:text-right">
+                      {hasJan ? (
                         <PriceDetail
-                          label={"Savings details for " + it.name}
                           detail={savingDetail({
-                            title: it.name,
+                            title: "Saving on " + it.name,
                             brandName: it.name,
                             brandPricePerUnit: it.pricePerUnit,
                             janPricePerUnit: effJan,
@@ -349,9 +446,9 @@ function CalculatorInner() {
                             janName: it.janProduct || "Jan Aushadhi",
                           })}
                         >
-                          <span className="text-sm font-semibold tabular-nums text-[var(--phosphor)]">
+                          <span className="font-mono-tech text-sm font-semibold tabular-nums text-[var(--phosphor)]">
                             Save {formatInrWhole(moSave)}
-                            <span className="font-normal text-[var(--ink-muted)]">/mo</span>
+                            <span className="font-sans font-normal text-[var(--ink-muted)]">/mo</span>
                           </span>
                         </PriceDetail>
                       ) : (
@@ -373,95 +470,30 @@ function CalculatorInner() {
             </ul>
           </section>
 
-          {/* Step 3: the answer */}
-          <section
-            aria-labelledby="calc-total-heading"
-            data-testid="calc-total"
-            className="mt-10 border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-6 sm:px-8 sm:py-8"
-          >
-            <h2 id="calc-total-heading" className="text-sm font-semibold text-[var(--ink-primary)]">
-              <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] text-[11px] text-[var(--ink-secondary)]">3</span>
-              Your savings
-            </h2>
-            <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="font-display text-2xl font-bold text-[var(--ink-primary)] sm:text-3xl">You&apos;d save</span>
-              <PriceDetail
-                detail={portfolioDetail({
-                  monthlyBrand: stats.monthlyBrand,
-                  monthlyGeneric: stats.monthlyGeneric,
-                  monthlySaved: stats.monthlySaved,
-                  yearlyBrand: stats.yearlyBrand,
-                  yearlyGeneric: stats.yearlyGeneric,
-                  yearlySaved: stats.yearlySaved,
-                  savingsPct: stats.savingsPct,
-                  count: items.length,
-                })}
-              >
-                <span className="font-display text-5xl font-extrabold tabular-nums tracking-tight text-[var(--phosphor)] sm:text-6xl">
-                  <CountUp value={Math.round(stats.monthlySaved)} prefix="₹" decimals={0} />
-                </span>
-              </PriceDetail>
-              <span className="font-display text-2xl font-bold text-[var(--ink-primary)] sm:text-3xl">
-                /month
-              </span>
-              <span className="text-lg text-[var(--ink-secondary)]">
-                ({formatInrWhole(stats.yearlySaved)}/year)
-              </span>
-            </p>
-            <p className="mt-3 text-sm text-[var(--ink-secondary)]">
-              Brands{" "}
-              <span className="font-semibold tabular-nums text-[var(--thermal)]">{formatInrWhole(stats.monthlyBrand)}</span>
-              /month → Jan Aushadhi{" "}
-              <span className="font-semibold tabular-nums text-[var(--phosphor)]">{formatInrWhole(stats.monthlyGeneric)}</span>
-              /month
-              {stats.savingsPct > 0 && <> · {stats.savingsPct}% lower</>}
-            </p>
-            {unmatched > 0 && (
-              <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
-                {unmatched} medicine{unmatched === 1 ? "" : "s"} with no cheaper Jan Aushadhi match {unmatched === 1 ? "is" : "are"} counted at the brand price.
-              </p>
-            )}
-          </section>
-
-          {/* Details on demand: share card and 3D pillbox */}
-          <div className="mt-6 space-y-3">
-            <details className="group border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-[var(--ink-primary)] [&::-webkit-details-marker]:hidden">
+          {/* Compact share action */}
+          {stats.yearlySaved > 0 && (
+            <section className="mt-8 border-t border-[var(--border-hairline)] pt-7">
+              <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
                 Share your savings
-                <span aria-hidden="true" className="text-[var(--ink-muted)] transition group-open:rotate-45">+</span>
-              </summary>
-              <div className="border-t border-[var(--border-hairline)] p-3 sm:p-4">
+              </h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                Send a clean savings card with no personal data.
+              </p>
+              <div className="mt-4">
                 <ShareSavingsCard
                   yearlySaved={stats.yearlySaved}
                   savingsPct={stats.savingsPct}
                   medicineCount={items.length}
                   brandYearly={stats.yearlyBrand}
+                  inline
                 />
               </div>
-            </details>
-
-            <details
-              className="group border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
-              onToggle={(e) => setShowPillbox((e.currentTarget as HTMLDetailsElement).open)}
-            >
-              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-[var(--ink-primary)] [&::-webkit-details-marker]:hidden">
-                See your week as a 3D pillbox
-                <span aria-hidden="true" className="text-[var(--ink-muted)] transition group-open:rotate-45">+</span>
-              </summary>
-              <div className="border-t border-[var(--border-hairline)] p-3 sm:p-4">
-                {showPillbox && (
-                  <Pillbox3D
-                    items={items.map((it) => ({ slug: it.slug, name: it.name, unitsPerDay: it.unitsPerDay }))}
-                    yearlySaved={stats.yearlySaved}
-                  />
-                )}
-              </div>
-            </details>
-          </div>
+            </section>
+          )}
         </>
       )}
 
-      <div className="mt-10">
+      <div className="mt-12">
         <MedicalDisclaimer />
       </div>
     </main>
@@ -472,9 +504,9 @@ export default function CalculatorPage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-8">
           <div className="h-10 w-64 animate-pulse bg-[var(--bg-panel)]" />
-          <div className="mt-6 h-56 animate-pulse border border-[var(--border-hairline)] bg-[var(--bg-surface)]" />
+          <div className="mt-8 h-64 animate-pulse border border-[var(--border-hairline)] bg-[var(--bg-surface)]" />
         </main>
       }
     >
