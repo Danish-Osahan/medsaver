@@ -4,7 +4,13 @@ import { lookupDrugClass } from "./drug-classes";
 
 export type ClassAlternative = {
   salt: string;
-  jan: { code: string; product: string; unit: string } | null;
+  jan: {
+    code: string;
+    product: string;
+    unit: string;
+    pricePerUnit: number;
+    unitLabel: string;
+  } | null;
 };
 
 export type ClassAlternatives = {
@@ -29,10 +35,18 @@ export async function getClassAlternatives(
   if (!look.show || !hasDatabase) return null;
 
   const peers = look.peers;
-  let rows: { molecules_key: string; code: string; product: string; unit: string; dosage_form: string }[] = [];
+  let rows: {
+    molecules_key: string;
+    code: string;
+    product: string;
+    unit: string;
+    dosage_form: string;
+    price_per_unit: number;
+    unit_label: string;
+  }[] = [];
   try {
     rows = (await db.execute(sql`
-      SELECT DISTINCT ON (molecules_key) molecules_key, code, product, unit, dosage_form
+      SELECT DISTINCT ON (molecules_key) molecules_key, code, product, unit, dosage_form, price_per_unit, unit_label
       FROM jan_aushadhi_products
       WHERE molecules_key IN (${sql.join(peers.map((p) => sql`${p}`), sql`, `)})
         AND mrp > 0
@@ -48,7 +62,19 @@ export async function getClassAlternatives(
     salt: look.salt,
     items: peers.map((salt) => {
       const j = byMol.get(salt);
-      return { salt, jan: j ? { code: j.code, product: j.product, unit: j.unit } : null };
+      return {
+        salt,
+        jan: j
+          ? {
+              code: j.code,
+              product: j.product,
+              unit: j.unit,
+              pricePerUnit: Number(j.price_per_unit),
+              unitLabel: j.unit_label || "unit",
+            }
+          : null,
+      };
     }),
   };
 }
+
