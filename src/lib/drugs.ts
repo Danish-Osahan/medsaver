@@ -50,6 +50,7 @@ export type SearchHit = {
   ntiMolecules?: string[];
   saltComposition?: string;
   packSizeLabel?: string;
+  mrp?: number;
 };
 
 export type Savings = {

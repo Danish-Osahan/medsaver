@@ -85,6 +85,18 @@ export default function Home() {
                   onQueryChange={setExampleQuery}
                 />
 
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/calculator"
+                    data-testid="hero-calculator-cta"
+                    className="font-mono-tech inline-flex items-center gap-2 border border-[var(--phosphor)] bg-[var(--phosphor-soft)] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--phosphor)] transition hover:bg-[var(--phosphor)] hover:text-[var(--phosphor-ink)]"
+                  >
+                    Calculate your monthly savings
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  <span className="text-xs text-[var(--ink-secondary)]">Add all your medicines at once</span>
+                </div>
+
                 <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
                   <span className="font-mono-tech mr-1 text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                     TRY:
@@ -113,7 +125,38 @@ export default function Home() {
       {/* SCROLL STORY — Interactive 3D Capsule Dissection */}
       <ScrollStory3D />
 
+      {/* CALCULATOR TEASER */}
+      <section aria-labelledby="calc-teaser-heading" className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between md:py-10">
+          <div className="max-w-xl">
+            <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--phosphor)]">
+              Savings calculator
+            </div>
+            <h2 id="calc-teaser-heading" className="font-display mt-1 text-2xl font-extrabold uppercase tracking-tight text-[var(--ink-primary)] sm:text-3xl">
+              Take more than one medicine?
+            </h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+              Add everything you or your family take, set the daily doses, and get one monthly savings total.
+            </p>
+          </div>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+            <div className="border-l-2 border-[var(--border-strong)] pl-4 text-sm text-[var(--ink-secondary)]">
+              <div>Example: Telma 40 + Glycomet 500 SR + Pan 40, 1 tablet a day each</div>
+              <div className="mt-1">
+                You&apos;d save{" "}
+                <span className="font-display text-xl font-extrabold tabular-nums text-[var(--phosphor)]">₹529</span>
+                <span className="text-[var(--ink-primary)]">/month</span>
+              </div>
+            </div>
+            <Link href="/calculator" className="font-mono-tech inline-flex shrink-0 items-center justify-center gap-2 border border-[var(--phosphor)] bg-[var(--phosphor)] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--phosphor-ink)] transition hover:bg-[var(--phosphor-hover)]">
+              Open the calculator <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* PHARMACY SHELF GRID — Common Indian Brands */}
+
       <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
           <div>

@@ -12,6 +12,8 @@ import { getNppaCeilingFor } from "@/lib/nppa-queries";
 import { getClassAlternatives } from "@/lib/alternatives-queries";
 import SameMedicinePrices from "@/components/same-medicine-prices";
 import { DoseProvider } from "@/components/dose-context";
+import PriceDetail from "@/components/price-detail";
+import { priceDetail, savingDetail } from "@/lib/price-detail";
 import { loadPriceComparison } from "@/lib/price-compare-queries";
 
 export const dynamic = "force-dynamic";
@@ -196,9 +198,23 @@ export default async function MedicinePage({
                     Branded price
                   </div>
                   <div className="font-mono-tech mt-3 text-[2.6rem] font-bold leading-none tabular-nums tracking-tight text-[var(--thermal)] sm:text-5xl">
-                    {priceUnknown ? "Not listed" : inr(med.pricePerUnit)}
-                    {!priceUnknown && (
-                      <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{med.unitLabel}</span>
+                    {priceUnknown ? (
+                      "Not listed"
+                    ) : (
+                      <PriceDetail
+                        detail={priceDetail({
+                          title: med.name,
+                          kind: "brand",
+                          pricePerUnit: med.pricePerUnit,
+                          unitLabel: med.unitLabel,
+                          packMrp: med.mrp,
+                          packLabel: med.packSizeLabel,
+                          unitsPerDay: 1,
+                        })}
+                      >
+                        {inr(med.pricePerUnit)}
+                        <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{med.unitLabel}</span>
+                      </PriceDetail>
                     )}
                   </div>
                   <p className="font-display mt-4 text-base font-bold leading-snug text-[var(--ink-primary)] sm:text-lg">
@@ -219,8 +235,22 @@ export default async function MedicinePage({
                     Jan Aushadhi price
                   </div>
                   <div className="font-mono-tech mt-3 text-[2.6rem] font-bold leading-none tabular-nums tracking-tight text-[var(--phosphor)] sm:text-5xl">
-                    {inr(bestJan.pricePerUnit)}
-                    <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{bestJan.unitLabel}</span>
+                    <PriceDetail
+                      detail={priceDetail({
+                        title: bestJan.product,
+                        kind: "jan",
+                        pricePerUnit: bestJan.pricePerUnit,
+                        unitLabel: bestJan.unitLabel,
+                        packMrp: bestJan.mrp,
+                        packLabel: bestJan.unit,
+                        unitsPerDay: 1,
+                        referencePrice: priceUnknown ? null : med.pricePerUnit,
+                        referenceName: med.name,
+                      })}
+                    >
+                      {inr(bestJan.pricePerUnit)}
+                      <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{bestJan.unitLabel}</span>
+                    </PriceDetail>
                   </div>
                   <p className="mt-4">
                     <Link
@@ -242,9 +272,20 @@ export default async function MedicinePage({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--border-hairline)] px-5 py-4 text-sm text-[var(--ink-secondary)] sm:px-8">
                 {saves ? (
                   <>
-                    <span className="font-mono-tech text-base font-bold tabular-nums text-[var(--phosphor)]">
-                      Save {inr(bestJan.savingsPerUnit)}/{med.unitLabel}
-                    </span>
+                    <PriceDetail
+                      detail={savingDetail({
+                        title: "Saving per " + med.unitLabel,
+                        brandName: med.name,
+                        brandPricePerUnit: med.pricePerUnit,
+                        janPricePerUnit: bestJan.pricePerUnit,
+                        unitLabel: med.unitLabel,
+                        unitsPerDay: 1,
+                      })}
+                    >
+                      <span className="font-mono-tech text-base font-bold tabular-nums text-[var(--phosphor)]">
+                        Save {inr(bestJan.savingsPerUnit)}/{med.unitLabel}
+                      </span>
+                    </PriceDetail>
                     <span>
                       · {bestJan.savingsPct}% lower per {med.unitLabel} with the Jan Aushadhi equivalent
                     </span>
@@ -282,7 +323,7 @@ export default async function MedicinePage({
 
           {nppa && (
             <div className="mt-6">
-              <NppaCeiling info={nppa} unitLabel={med.unitLabel} />
+              <NppaCeiling info={nppa} unitLabel={med.unitLabel} listedPrice={priceUnknown ? null : med.pricePerUnit} />
             </div>
           )}
         </div>
@@ -295,6 +336,8 @@ export default async function MedicinePage({
           >
             <div className="lg:sticky lg:top-24">
               <MedicineYearlyEstimator
+                brandName={med.name}
+                janName="Jan Aushadhi"
                 brandPricePerUnit={med.pricePerUnit}
                 genericPricePerUnit={bestJan.pricePerUnit}
                 unitLabel={med.unitLabel}

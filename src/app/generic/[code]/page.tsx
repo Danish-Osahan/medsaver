@@ -11,6 +11,8 @@ import { getNppaCeilingFor } from "@/lib/nppa-queries";
 import { getClassAlternatives } from "@/lib/alternatives-queries";
 import SameMedicinePrices from "@/components/same-medicine-prices";
 import { loadPriceComparison } from "@/lib/price-compare-queries";
+import PriceDetail from "@/components/price-detail";
+import { priceDetail } from "@/lib/price-detail";
 
 export const dynamicParams = true;
 
@@ -113,8 +115,20 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
             Jan Aushadhi price · PMBJP unit rate
           </h2>
           <div className="font-mono-tech mt-3 text-[2.6rem] font-bold leading-none tabular-nums tracking-tight text-[var(--phosphor)] sm:text-5xl">
-            {inr(perU)}
-            <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{g.unitLabel}</span>
+            <PriceDetail
+              detail={priceDetail({
+                title: g.product,
+                kind: "jan",
+                pricePerUnit: perU,
+                unitLabel: g.unitLabel,
+                packMrp: g.mrp,
+                packLabel: g.unit,
+                unitsPerDay: 1,
+              })}
+            >
+              {inr(perU)}
+              <span className="ml-1 text-base font-medium text-[var(--ink-secondary)] sm:text-lg">/{g.unitLabel}</span>
+            </PriceDetail>
           </div>
           <p className="font-mono-tech mt-3 text-xs text-[var(--ink-muted)]">
             MRP {inr(g.mrp)} · {g.unit}
@@ -123,7 +137,7 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
 
         {nppa && (
           <div className="mt-6">
-            <NppaCeiling info={nppa} unitLabel={g.unitLabel} />
+            <NppaCeiling info={nppa} unitLabel={g.unitLabel} listedPrice={perU} />
           </div>
         )}
 
@@ -173,9 +187,21 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
                     >
                       {s.product} <span className="font-mono-tech text-xs font-normal text-[var(--ink-muted)]">({s.unit})</span>
                     </Link>
-                    <span className="font-mono-tech shrink-0 font-bold tabular-nums text-[var(--phosphor)]">
-                      {inr(s.mrp / (s.unitCount > 0 ? s.unitCount : 1))}/{s.unitLabel}
-                    </span>
+                    <PriceDetail
+                      detail={priceDetail({
+                        title: s.product,
+                        kind: "jan",
+                        pricePerUnit: s.mrp / (s.unitCount > 0 ? s.unitCount : 1),
+                        unitLabel: s.unitLabel,
+                        packMrp: s.mrp,
+                        packLabel: s.unit,
+                        unitsPerDay: 1,
+                      })}
+                    >
+                      <span className="font-mono-tech shrink-0 font-bold tabular-nums text-[var(--phosphor)]">
+                        {inr(s.mrp / (s.unitCount > 0 ? s.unitCount : 1))}/{s.unitLabel}
+                      </span>
+                    </PriceDetail>
                   </li>
                 ))}
               </ul>

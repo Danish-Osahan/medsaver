@@ -9,8 +9,12 @@ import { playSfx } from "@/lib/sound";
 import { useDose } from "@/components/dose-context";
 import { computePillStacks } from "@/lib/pill-stack-scale";
 import { doseUnitFor, doseUnitWords } from "@/lib/dose-unit";
+import PriceDetail from "@/components/price-detail";
+import { savingDetail } from "@/lib/price-detail";
 
 type Props = {
+  brandName?: string;
+  janName?: string;
   brandPricePerUnit: number;
   genericPricePerUnit: number;
   unitLabel: string;
@@ -23,6 +27,8 @@ type Props = {
 const PRESETS = [0.5, 1, 2, 3];
 
 export default function MedicineYearlyEstimator({
+  brandName,
+  janName,
   brandPricePerUnit,
   genericPricePerUnit,
   unitLabel,
@@ -67,9 +73,21 @@ export default function MedicineYearlyEstimator({
           </h2>
 
           <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="font-mono-tech text-4xl font-bold tabular-nums tracking-tight text-[var(--phosphor)] sm:text-[2.75rem]">
-              <CountUp value={Math.round(stats.yearlySaved)} prefix="₹" decimals={0} />
-            </span>
+            <PriceDetail
+              detail={savingDetail({
+                title: "Estimated yearly savings",
+                brandName,
+                brandPricePerUnit,
+                janPricePerUnit: genericPricePerUnit,
+                unitLabel,
+                unitsPerDay,
+                janName,
+              })}
+            >
+              <span className="font-mono-tech text-4xl font-bold tabular-nums tracking-tight text-[var(--phosphor)] sm:text-[2.75rem]">
+                <CountUp value={Math.round(stats.yearlySaved)} prefix="₹" decimals={0} />
+              </span>
+            </PriceDetail>
             <span className="font-mono-tech text-xs uppercase tracking-wider text-[var(--ink-secondary)]">
               / year saved
             </span>
@@ -86,7 +104,22 @@ export default function MedicineYearlyEstimator({
             </div>
             <div>
               <dt className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Saved / mo</dt>
-              <dd className="mt-0.5 font-bold tabular-nums text-[var(--ink-primary)]">{formatInrWhole(stats.monthlySaved)}</dd>
+              <dd className="mt-0.5 font-bold tabular-nums text-[var(--phosphor)]">
+                <PriceDetail
+                  label="Details for monthly savings"
+                  detail={savingDetail({
+                    title: "Estimated monthly savings",
+                    brandName,
+                    brandPricePerUnit,
+                    janPricePerUnit: genericPricePerUnit,
+                    unitLabel,
+                    unitsPerDay,
+                    janName,
+                  })}
+                >
+                  {formatInrWhole(stats.monthlySaved)}
+                </PriceDetail>
+              </dd>
             </div>
           </dl>
 
@@ -128,7 +161,7 @@ export default function MedicineYearlyEstimator({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setDose(p)}
-                    className={"font-mono-tech border px-1 py-1.5 text-center text-[11px] font-semibold transition " + (active ? "border-[var(--phosphor)] bg-[var(--phosphor)] text-[var(--phosphor-ink)]" : "border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]")}
+                    className={"font-mono-tech border px-1 py-1.5 text-center text-[11px] font-semibold transition " + (active ? "border-[var(--phosphor)] bg-[var(--phosphor)] text-[var(--phosphor-ink)]" : "border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]")}
                   >
                     {p} {doseUnitFor(p, unitWords)}/day
                   </button>

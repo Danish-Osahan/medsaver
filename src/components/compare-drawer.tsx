@@ -9,11 +9,14 @@ import {
   type SortDir,
   type SortKey,
 } from "@/lib/price-compare";
+import PriceDetail from "@/components/price-detail";
+import { priceDetail } from "@/lib/price-detail";
 
 type Props = {
   title: string;
   rows: PriceRow[];
   referencePrice: number;
+  referenceName?: string;
   unitLabel: string;
   unitsPerDay: number;
   onClose: () => void;
@@ -41,6 +44,7 @@ export default function CompareDrawer({
   title,
   rows,
   referencePrice,
+  referenceName,
   unitLabel,
   unitsPerDay,
   onClose,
@@ -66,11 +70,14 @@ export default function CompareDrawer({
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (document.querySelector("[data-price-detail]")) return;
         e.preventDefault();
         onClose();
         return;
       }
       if (e.key !== "Tab" || !panelRef.current) return;
+      const pop = document.querySelector<HTMLElement>("[data-price-detail]");
+      if (pop && pop.contains(document.activeElement)) return;
       const items = [...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
         (el) => el.offsetParent !== null
       );
@@ -127,7 +134,7 @@ export default function CompareDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close comparison"
-            className="font-mono-tech flex h-9 w-9 shrink-0 items-center justify-center border border-[var(--border-hairline)] text-lg text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            className="font-mono-tech flex h-9 w-9 shrink-0 items-center justify-center border border-[var(--border-hairline)] text-lg text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--phosphor)]"
           >
             ×
           </button>
@@ -214,11 +221,43 @@ export default function CompareDrawer({
                   <td className="hidden py-2.5 pr-3 align-top text-xs text-[var(--ink-secondary)] sm:table-cell">
                     {r.kind === "jan" ? "Jan Aushadhi (" + r.manufacturer + ")" : r.manufacturer}
                   </td>
-                  <td className="font-mono-tech whitespace-nowrap py-2.5 text-right align-top font-bold tabular-nums text-[var(--ink-primary)]">
-                    {inr(r.pricePerUnit)}
+                  <td className={"font-mono-tech whitespace-nowrap py-2.5 text-right align-top font-bold tabular-nums " + (r.kind === "jan" ? "text-[var(--phosphor)]" : "text-[var(--thermal)]")}>
+                    <PriceDetail
+                      detail={priceDetail({
+                        title: r.name,
+                        kind: r.kind,
+                        pricePerUnit: r.pricePerUnit,
+                        unitLabel,
+                        packMrp: r.mrp,
+                        packLabel: r.packLabel,
+                        unitsPerDay,
+                        referencePrice,
+                        referenceName,
+                        extraNotes: r.unverified
+                          ? ["Price unverified: unusually low compared with similar brands."]
+                          : undefined,
+                      })}
+                    >
+                      {inr(r.pricePerUnit)}
+                    </PriceDetail>
                   </td>
                   <td className="font-mono-tech whitespace-nowrap py-2.5 pl-3 text-right align-top tabular-nums text-[var(--phosphor)]">
-                    {saved(monthlySaving(referencePrice, r.pricePerUnit, unitsPerDay))}
+                    <PriceDetail
+                      label={"Savings details for " + r.name}
+                      detail={priceDetail({
+                        title: "Saving with " + r.name,
+                        kind: r.kind,
+                        pricePerUnit: r.pricePerUnit,
+                        unitLabel,
+                        packMrp: r.mrp,
+                        packLabel: r.packLabel,
+                        unitsPerDay,
+                        referencePrice,
+                        referenceName,
+                      })}
+                    >
+                      {saved(monthlySaving(referencePrice, r.pricePerUnit, unitsPerDay))}
+                    </PriceDetail>
                   </td>
                 </tr>
               ))}

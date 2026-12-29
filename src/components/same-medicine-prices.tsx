@@ -12,6 +12,8 @@ import {
   type PriceRow,
 } from "@/lib/price-compare";
 import { clampUnitsPerDay } from "@/lib/savings";
+import PriceDetail from "@/components/price-detail";
+import { priceDetail, savingDetail } from "@/lib/price-detail";
 
 // Loaded only when the user opens the comparison, so it costs nothing on first render.
 const CompareDrawer = dynamic(() => import("@/components/compare-drawer"), { ssr: false });
@@ -56,7 +58,7 @@ function InfoTip({ text, label = "More information" }: { text: string; label?: s
       <button
         type="button"
         aria-label={label + ": " + text}
-        className="font-mono-tech inline-flex h-4 w-4 items-center justify-center rounded-full border border-current text-[10px] leading-none text-[var(--ink-muted)] transition hover:text-[var(--ink-primary)] focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--phosphor)]"
+        className="font-mono-tech inline-flex h-4 w-4 items-center justify-center rounded-full border border-current text-[10px] leading-none text-[var(--ink-muted)] transition hover:text-[var(--phosphor)] focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-primary)]"
       >
         i
       </button>
@@ -158,16 +160,28 @@ export default function SameMedicinePrices({
         {/* Card A: your medicine */}
         <div
           data-testid="card-reference"
-          className="flex flex-col border border-[var(--thermal)]/30 bg-[var(--thermal-soft)]/40 p-4 sm:p-5"
+          className={"flex flex-col border p-4 sm:p-5 " + (isGenericPage ? "border-[var(--phosphor)]/40 bg-[var(--phosphor-soft)]/40" : "border-[var(--thermal)]/30 bg-[var(--thermal-soft)]/40")}
         >
-          <div className="font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--thermal)]">
+          <div className={"font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] " + (isGenericPage ? "text-[var(--phosphor)]" : "text-[var(--thermal)]")}>
             {isGenericPage ? "This Jan Aushadhi product" : "Your medicine"}
           </div>
           <div className="font-display mt-2 text-[15px] font-bold leading-snug text-[var(--ink-primary)]">
             {reference.name}
           </div>
           <div className="mt-auto">
-            <Price value={reference.pricePerUnit} unit={unit} tone="text-[var(--thermal)]" />
+            <PriceDetail
+              detail={priceDetail({
+                title: reference.name,
+                kind: isGenericPage ? "jan" : "brand",
+                pricePerUnit: reference.pricePerUnit,
+                unitLabel: unit,
+                packMrp: reference.mrp,
+                packLabel: reference.packLabel,
+                unitsPerDay,
+              })}
+            >
+              <Price value={reference.pricePerUnit} unit={unit} tone={isGenericPage ? "text-[var(--phosphor)]" : "text-[var(--thermal)]"} />
+            </PriceDetail>
             <div className="mt-2 text-sm text-[var(--ink-muted)]">Current price</div>
           </div>
         </div>
@@ -194,9 +208,35 @@ export default function SameMedicinePrices({
               {jan.name}
             </Link>
             <div className="mt-auto">
-              <Price value={jan.pricePerUnit} unit={unit} tone="text-[var(--phosphor)]" />
+              <PriceDetail
+                detail={priceDetail({
+                  title: jan.name,
+                  kind: "jan",
+                  pricePerUnit: jan.pricePerUnit,
+                  unitLabel: unit,
+                  packMrp: jan.mrp,
+                  packLabel: jan.packLabel,
+                  unitsPerDay,
+                  referencePrice: reference.pricePerUnit,
+                  referenceName: reference.name,
+                })}
+              >
+                <Price value={jan.pricePerUnit} unit={unit} tone="text-[var(--phosphor)]" />
+              </PriceDetail>
               <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-                <span className="font-semibold text-[var(--phosphor)]">Save {rupees(save(jan.pricePerUnit))}/month</span>
+                <PriceDetail
+                  detail={savingDetail({
+                    title: "Saving with " + jan.name,
+                    brandName: reference.name,
+                    brandPricePerUnit: reference.pricePerUnit,
+                    janPricePerUnit: jan.pricePerUnit,
+                    unitLabel: unit,
+                    unitsPerDay,
+                    janName: "Jan Aushadhi",
+                  })}
+                >
+                  <span className="font-semibold text-[var(--phosphor)]">Save {rupees(save(jan.pricePerUnit))}/month</span>
+                </PriceDetail>
                 <a
                   href={KENDRA_LOCATOR_URL}
                   target="_blank"
@@ -233,9 +273,40 @@ export default function SameMedicinePrices({
               {cards.brand.name}
             </Link>
             <div className="mt-auto">
-              <Price value={cards.brand.pricePerUnit} unit={unit} tone="text-[var(--ink-primary)]" />
-              <div className="mt-2 text-sm font-semibold text-[var(--phosphor)]">
-                Save {rupees(save(cards.brand.pricePerUnit))}/month
+              <PriceDetail
+                detail={priceDetail({
+                  title: cards.brand.name,
+                  kind: "brand",
+                  pricePerUnit: cards.brand.pricePerUnit,
+                  unitLabel: unit,
+                  packMrp: cards.brand.mrp,
+                  packLabel: cards.brand.packLabel,
+                  unitsPerDay,
+                  referencePrice: reference.pricePerUnit,
+                  referenceName: reference.name,
+                  extraNotes: cards.brand.unverified
+                    ? ["Price unverified: unusually low compared with similar brands."]
+                    : undefined,
+                })}
+              >
+                <Price value={cards.brand.pricePerUnit} unit={unit} tone="text-[var(--thermal)]" />
+              </PriceDetail>
+              <div className="mt-2">
+                <PriceDetail
+                  detail={savingDetail({
+                    title: "Saving with " + cards.brand.name,
+                    brandName: reference.name,
+                    brandPricePerUnit: reference.pricePerUnit,
+                    janPricePerUnit: cards.brand.pricePerUnit,
+                    unitLabel: unit,
+                    unitsPerDay,
+                    janName: cards.brand.name,
+                  })}
+                >
+                  <span className="text-sm font-semibold text-[var(--phosphor)]">
+                    Save {rupees(save(cards.brand.pricePerUnit))}/month
+                  </span>
+                </PriceDetail>
               </div>
             </div>
           </div>
@@ -295,6 +366,7 @@ export default function SameMedicinePrices({
           title={compareLabel}
           rows={rows}
           referencePrice={reference.pricePerUnit}
+          referenceName={reference.name}
           unitLabel={unit}
           unitsPerDay={unitsPerDay}
           onClose={close}

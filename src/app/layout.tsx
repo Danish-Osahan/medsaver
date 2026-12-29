@@ -105,7 +105,8 @@ export default function RootLayout({
                 href="/calculator"
                 className="font-mono-tech whitespace-nowrap border border-[var(--phosphor)] bg-[var(--phosphor)] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--phosphor-ink)] transition hover:bg-[var(--phosphor-hover)] sm:px-4 sm:text-xs"
               >
-                My Medicines
+                <span className="sm:hidden">Calculator</span>
+                <span className="hidden sm:inline">Savings calculator</span>
               </Link>
             </nav>
           </div>

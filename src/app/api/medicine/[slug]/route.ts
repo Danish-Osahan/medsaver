@@ -26,5 +26,6 @@ export async function GET(
     ntiMolecules: med.ntiMolecules,
     saltComposition: med.saltComposition,
     packSizeLabel: med.packSizeLabel,
+    mrp: med.mrp,
   });
 }
