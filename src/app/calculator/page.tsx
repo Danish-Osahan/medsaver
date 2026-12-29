@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import SearchCombobox from "@/components/search-combobox";
 import CountUp from "@/components/count-up";
 import SavingsGauge3D from "@/components/savings-gauge-3d";
+import BlisterProp3D from "@/components/blister-prop-3d";
 import { MedicalDisclaimer, NtiCaution } from "@/components/disclaimer-banner";
 import type { SearchHit } from "@/lib/drugs";
 
@@ -182,17 +183,22 @@ function CalculatorInner() {
         )}
       </div>
 
-      <div className="mt-6">
-        <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
-          Family Prescription Ledger · Local Only
+      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-12 md:items-center">
+        <div className="md:col-span-7">
+          <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6bff8e]">
+            Family Prescription Ledger · Local Only
+          </div>
+          <h1 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-tight text-[#edf5ef] sm:text-5xl">
+            My Medicines
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-[#9bb5a5]">
+            Add up to {MAX_ITEMS} regular medicines your household takes to calculate 30-day and
+            annual price differences at Jan Aushadhi. Stored locally on your device — no login.
+          </p>
         </div>
-        <h1 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-tight text-[#edf5ef] sm:text-5xl">
-          My Medicines
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-[#9bb5a5]">
-          Add up to {MAX_ITEMS} regular medicines your household takes to calculate 30-day and
-          annual price differences at Jan Aushadhi. Stored locally on your device — no login.
-        </p>
+        <div className="md:col-span-5">
+          <BlisterProp3D />
+        </div>
       </div>
 
       {/* Add medicine combobox */}

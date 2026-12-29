@@ -18,61 +18,45 @@ function canRun3D(): boolean {
   }
 }
 
-/** High-craft static optical poster fallback for SSR, reduced-motion, or no-WebGL devices. */
+/** Real Blender Cycles beauty render fallback for SSR, reduced-motion, or no-WebGL devices. */
 function StaticCapsulePoster({ split }: { split: boolean }) {
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[radial-gradient(65%_65%_at_50%_50%,rgba(22,82,50,0.34),rgba(7,11,9,0.96)_72%)]">
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[radial-gradient(65%_65%_at_50%_50%,rgba(22,82,50,0.28),rgba(7,11,9,0.98)_74%)]">
+      {/* Subtle optical calibration rings */}
       <svg
-        viewBox="0 0 320 320"
-        className="h-64 w-64 sm:h-72 sm:w-72"
+        viewBox="0 0 360 360"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
         aria-hidden="true"
       >
-        <defs>
-          <linearGradient id="amberShell" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#ffd27d" />
-            <stop offset="55%" stopColor="#ffb547" />
-            <stop offset="100%" stopColor="#9c6210" />
-          </linearGradient>
-          <linearGradient id="phosphorShell" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#a7ffbd" />
-            <stop offset="55%" stopColor="#6bff8e" />
-            <stop offset="100%" stopColor="#1b6e37" />
-          </linearGradient>
-        </defs>
-        {/* Outer calibration ring */}
-        <circle cx="160" cy="160" r="130" fill="none" stroke="#6bff8e" strokeOpacity="0.22" strokeDasharray="3 7" />
-        <circle cx="160" cy="160" r="102" fill="none" stroke="#6bff8e" strokeOpacity="0.14" />
-        {/* Molecule core */}
-        <g opacity={split ? 1 : 0.35}>
-          <polygon
-            points="160,126 188,142 188,174 160,190 132,174 132,142"
-            fill="none"
-            stroke="#6bff8e"
-            strokeWidth="2.5"
-          />
-          <circle cx="160" cy="126" r="5" fill="#edf5ef" />
-          <circle cx="188" cy="142" r="5" fill="#6bff8e" />
-          <circle cx="188" cy="174" r="5" fill="#edf5ef" />
-          <circle cx="160" cy="190" r="5" fill="#ffb547" />
-          <circle cx="132" cy="174" r="5" fill="#edf5ef" />
-          <circle cx="132" cy="142" r="5" fill="#6bff8e" />
-        </g>
-        {/* Upper Branded Thermal Capsule Half */}
-        <g transform={split ? "translate(0,-34) rotate(-10 160 120)" : "translate(0,0)"}>
-          <path
-            d="M122 158 V108 A38 38 0 0 1 198 108 V158 Z"
-            fill="url(#amberShell)"
-          />
-          <line x1="122" y1="158" x2="198" y2="158" stroke="#070b09" strokeWidth="3" />
-        </g>
-        {/* Lower Jan Aushadhi Phosphor Capsule Half */}
-        <g transform={split ? "translate(0,34) rotate(10 160 200)" : "translate(0,0)"}>
-          <path
-            d="M122 162 H198 V212 A38 38 0 0 1 122 212 Z"
-            fill="url(#phosphorShell)"
-          />
-        </g>
+        <circle
+          cx="180"
+          cy="180"
+          r="146"
+          fill="none"
+          stroke="#6bff8e"
+          strokeOpacity="0.22"
+          strokeDasharray="3 7"
+        />
+        <circle
+          cx="180"
+          cy="180"
+          r="112"
+          fill="none"
+          stroke="#6bff8e"
+          strokeOpacity="0.14"
+        />
       </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/capsule-poster.webp"
+        alt="3D split pharmaceutical capsule revealing Paracetamol molecule"
+        width={640}
+        height={640}
+        decoding="async"
+        className={`relative z-10 h-[88%] w-[88%] object-contain mix-blend-lighten transition-transform duration-700 ${
+          split ? "scale-100" : "scale-95"
+        }`}
+      />
     </div>
   );
 }
@@ -93,376 +77,480 @@ export default function CapsuleScanner3D() {
 
     let disposed = false;
     let rafId = 0;
-    let cleanupFns: Array<() => void> = [];
+    const cleanupFns: Array<() => void> = [];
 
-    // Lazy-load Three.js strictly after first paint so LCP stays fast
+    // Lazy-load Three.js + GLTF/Draco strictly after first paint so LCP stays fast
     const startTimer = window.setTimeout(() => {
-      import("three")
-        .then((THREE) => {
+      Promise.all([
+        import("three"),
+        import("three/examples/jsm/loaders/GLTFLoader.js"),
+        import("three/examples/jsm/loaders/DRACOLoader.js"),
+        import("three/examples/jsm/environments/RoomEnvironment.js"),
+      ])
+        .then(async ([THREE, { GLTFLoader }, { DRACOLoader }, { RoomEnvironment }]) => {
           if (disposed || !container) return;
 
           const width = container.clientWidth || 420;
-          const height = container.clientHeight || 360;
+          const height = container.clientHeight || 380;
           const isMobile = window.innerWidth < 640;
 
           const scene = new THREE.Scene();
-          const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-          camera.position.set(0, 0.12, 7.25);
+
+          const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 100);
+          camera.position.set(0, 0.08, isMobile ? 6.4 : 5.75);
 
           const renderer = new THREE.WebGLRenderer({
-            antialias: !isMobile,
+            antialias: true,
             alpha: true,
             powerPreference: "high-performance",
           });
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.75));
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
           renderer.setSize(width, height);
           renderer.toneMapping = THREE.ACESFilmicToneMapping;
-          renderer.toneMappingExposure = 1.18;
-
+          renderer.toneMappingExposure = 0.82;
+          renderer.outputColorSpace = THREE.SRGBColorSpace;
           container.innerHTML = "";
           container.appendChild(renderer.domElement);
           renderer.domElement.style.display = "block";
           renderer.domElement.style.width = "100%";
           renderer.domElement.style.height = "100%";
-          renderer.domElement.style.touchAction = "pan-y";
 
-          // Lighting rig — optical rim & key lights
-          const ambient = new THREE.AmbientLight(0xd8f5e3, 0.55);
-          scene.add(ambient);
+          // Studio PMREM reflections via RoomEnvironment for realistic gelatin speculars
+          const pmrem = new THREE.PMREMGenerator(renderer);
+          const roomEnv = new RoomEnvironment();
+          const envRT = pmrem.fromScene(roomEnv, 0.04);
+          scene.environment = envRT.texture;
+          roomEnv.dispose();
 
-          const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
-          keyLight.position.set(4, 5, 5);
+          // Key + Amber/Phosphor dual rim lighting rig
+          const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.15);
+          keyLight.position.set(3.2, 4.2, 4.5);
           scene.add(keyLight);
 
-          const phosphorRim = new THREE.PointLight(0x6bff8e, 4.5, 14);
-          phosphorRim.position.set(-3.2, -1.8, 3.2);
-          scene.add(phosphorRim);
+          const amberRim = new THREE.SpotLight(0xffa024, 22, 18, Math.PI * 0.38, 0.65, 1.3);
+          amberRim.position.set(-4.0, 2.6, -2.2);
+          scene.add(amberRim);
 
-          const thermalRim = new THREE.PointLight(0xffb547, 3.2, 12);
-          thermalRim.position.set(3.2, 2.6, -2.0);
-          scene.add(thermalRim);
+          const greenRim = new THREE.SpotLight(0x2ef56d, 22, 18, Math.PI * 0.38, 0.65, 1.3);
+          greenRim.position.set(4.0, -2.4, -2.0);
+          scene.add(greenRim);
 
-          // Root interactive assembly
+          const coreGlow = new THREE.PointLight(0x6bff8e, 2.4, 5.5, 1.8);
+          coreGlow.position.set(0, 0.05, 0.35);
+          scene.add(coreGlow);
+
+          // Root assembly for drag / orbit / scroll parallax
           const root = new THREE.Group();
-          root.rotation.z = -0.22;
           scene.add(root);
 
-          // Sculpted Upper Half (Branded Thermal Amber) using LatheGeometry for precision hollow rim
-          const topPoints = [
-            new THREE.Vector2(0.001, 1.55),
-            new THREE.Vector2(0.26, 1.52),
-            new THREE.Vector2(0.52, 1.38),
-            new THREE.Vector2(0.71, 1.12),
-            new THREE.Vector2(0.78, 0.82),
-            new THREE.Vector2(0.78, 0.04),
-            new THREE.Vector2(0.71, 0.04),
-            new THREE.Vector2(0.71, 0.78),
-          ];
-          const topGeo = new THREE.LatheGeometry(topPoints, 48);
-          const topMat = new THREE.MeshPhysicalMaterial({
-            color: 0xffb547,
-            metalness: 0.32,
-            roughness: 0.18,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.12,
-            emissive: 0x3b2104,
-            emissiveIntensity: 0.35,
-          });
-          const topHalf = new THREE.Group();
-          const topMesh = new THREE.Mesh(topGeo, topMat);
-          topHalf.add(topMesh);
-
-          // Metallic calibration band on upper shell
-          const bandGeo = new THREE.TorusGeometry(0.785, 0.024, 16, 48);
-          const bandMat = new THREE.MeshStandardMaterial({
-            color: 0xffdfa8,
-            metalness: 0.85,
-            roughness: 0.2,
-          });
-          const topBand = new THREE.Mesh(bandGeo, bandMat);
-          topBand.rotation.x = Math.PI / 2;
-          topBand.position.y = 0.06;
-          topHalf.add(topBand);
-          root.add(topHalf);
-
-          // Sculpted Lower Half (Jan Aushadhi Phosphor Green)
-          const botPoints = topPoints.map((p) => new THREE.Vector2(p.x, -p.y));
-          const botGeo = new THREE.LatheGeometry(botPoints, 48);
-          const botMat = new THREE.MeshPhysicalMaterial({
-            color: 0x4de677,
-            metalness: 0.18,
-            roughness: 0.16,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.1,
-            emissive: 0x0d4f22,
-            emissiveIntensity: 0.5,
-          });
-          const botHalf = new THREE.Group();
-          const botMesh = new THREE.Mesh(botGeo, botMat);
-          botHalf.add(botMesh);
-
-          const botBand = new THREE.Mesh(bandGeo, bandMat);
-          botBand.rotation.x = Math.PI / 2;
-          botBand.position.y = -0.06;
-          botHalf.add(botBand);
-          root.add(botHalf);
-
-          // Inner 3D Paracetamol-inspired Molecule Lattice (reveals when capsule splits!)
-          const molecule = new THREE.Group();
-          const atomGeo = new THREE.SphereGeometry(0.11, 20, 20);
-          const carbonMat = new THREE.MeshStandardMaterial({
-            color: 0xedf5ef,
-            emissive: 0x6bff8e,
-            emissiveIntensity: 0.28,
-            metalness: 0.3,
-            roughness: 0.25,
-          });
-          const oxygenMat = new THREE.MeshStandardMaterial({
-            color: 0xffb547,
-            emissive: 0xffb547,
-            emissiveIntensity: 0.5,
-            metalness: 0.2,
-            roughness: 0.2,
-          });
-          const nitrogenMat = new THREE.MeshStandardMaterial({
-            color: 0x6bff8e,
-            emissive: 0x6bff8e,
-            emissiveIntensity: 0.65,
-            metalness: 0.2,
-            roughness: 0.2,
-          });
-          const bondMat = new THREE.MeshStandardMaterial({
-            color: 0x6bff8e,
-            emissive: 0x26994a,
-            emissiveIntensity: 0.45,
-            roughness: 0.3,
-          });
-
-          // Benzene ring + side-chain atoms
-          const ringR = 0.44;
-          const positions: Array<[number, number, number, typeof carbonMat]> = [];
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * Math.PI * 2;
-            positions.push([Math.cos(a) * ringR, Math.sin(a) * ringR, 0, carbonMat]);
-          }
-          // OH group & Amide group
-          positions.push([0, ringR + 0.38, 0.06, oxygenMat]);
-          positions.push([0, -(ringR + 0.36), -0.06, nitrogenMat]);
-          positions.push([0.34, -(ringR + 0.54), 0.14, carbonMat]);
-          positions.push([0.62, -(ringR + 0.34), 0.2, oxygenMat]);
-
-          positions.forEach(([x, y, z, mat]) => {
-            const m = new THREE.Mesh(atomGeo, mat);
-            m.position.set(x, y, z);
-            molecule.add(m);
-          });
-
-          const bondPairs: Array<[number, number]> = [
-            [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0],
-            [1, 6], [4, 7], [7, 8], [8, 9],
-          ];
-          const bondGeo = new THREE.CylinderGeometry(0.028, 0.028, 1, 10);
-          bondPairs.forEach(([aIdx, bIdx]) => {
-            const a = new THREE.Vector3(positions[aIdx][0], positions[aIdx][1], positions[aIdx][2]);
-            const b = new THREE.Vector3(positions[bIdx][0], positions[bIdx][1], positions[bIdx][2]);
-            const dist = a.distanceTo(b);
-            const cyl = new THREE.Mesh(bondGeo, bondMat);
-            cyl.position.copy(a).add(b).multiplyScalar(0.5);
-            cyl.scale.set(1, dist, 1);
-            cyl.quaternion.setFromUnitVectors(
-              new THREE.Vector3(0, 1, 0),
-              b.clone().sub(a).normalize()
-            );
-            molecule.add(cyl);
-          });
-          root.add(molecule);
-
-          // Calibrated 3D Optical Reticle Ring with ticks
-          const reticleGroup = new THREE.Group();
-          const outerRingGeo = new THREE.TorusGeometry(2.02, 0.012, 8, 96);
+          // Subtle optical reticle calibration rings behind the capsule
+          const outerRingGeo = new THREE.RingGeometry(1.78, 1.805, 96);
           const outerRingMat = new THREE.MeshBasicMaterial({
             color: 0x6bff8e,
             transparent: true,
-            opacity: 0.28,
+            opacity: 0.22,
+            side: THREE.DoubleSide,
           });
           const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
-          reticleGroup.add(outerRing);
+          outerRing.position.z = -0.85;
+          scene.add(outerRing);
 
-          const tickGeo = new THREE.BoxGeometry(0.018, 0.09, 0.018);
-          const tickMat = new THREE.MeshBasicMaterial({
-            color: 0x6bff8e,
+          const innerRingGeo = new THREE.RingGeometry(1.36, 1.375, 72);
+          const innerRingMat = new THREE.MeshBasicMaterial({
+            color: 0xffb547,
             transparent: true,
-            opacity: 0.45,
+            opacity: 0.14,
+            side: THREE.DoubleSide,
           });
-          for (let i = 0; i < 24; i++) {
-            const a = (i / 24) * Math.PI * 2;
-            const tick = new THREE.Mesh(tickGeo, tickMat);
-            tick.position.set(Math.cos(a) * 2.12, Math.sin(a) * 2.12, 0);
-            tick.rotation.z = a - Math.PI / 2;
-            reticleGroup.add(tick);
-          }
-          scene.add(reticleGroup);
+          const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+          innerRing.position.z = -0.85;
+          scene.add(innerRing);
 
-          // Pointer drag & hover interaction
-          let isDragging = false;
+          const capGroup = new THREE.Group();
+          const bodyGroup = new THREE.Group();
+          const propsGroup = new THREE.Group();
+          root.add(capGroup);
+          root.add(bodyGroup);
+          scene.add(propsGroup);
+
+          // Paracetamol molecule assembling inside the split gap
+          const moleculeGroup = new THREE.Group();
+          root.add(moleculeGroup);
+
+          const molScale = 0.21;
+          const atomDefs: Array<[number, number, number, "C" | "O" | "N"]> = [
+            [0.0, 0.85, 0.0, "C"],
+            [0.74, 0.42, 0.0, "C"],
+            [0.74, -0.42, 0.0, "C"],
+            [0.0, -0.85, 0.0, "C"],
+            [-0.74, -0.42, 0.0, "C"],
+            [-0.74, 0.42, 0.0, "C"],
+            [0.0, 1.66, 0.0, "O"],
+            [0.0, -1.66, 0.0, "N"],
+            [0.74, -2.14, 0.24, "C"],
+            [1.42, -1.76, 0.44, "O"],
+            [0.72, -2.96, 0.30, "C"],
+          ];
+          const bondDefs: Array<[number, number]> = [
+            [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0],
+            [0, 6], [3, 7], [7, 8], [8, 9], [8, 10],
+          ];
+
+          const atomGeo = new THREE.SphereGeometry(1, 20, 16);
+          const matCarbon = new THREE.MeshPhysicalMaterial({
+            color: 0xdff7e8,
+            roughness: 0.22,
+            metalness: 0.1,
+            clearcoat: 0.8,
+            emissive: 0x26b858,
+            emissiveIntensity: 0.38,
+          });
+          const matOxygen = new THREE.MeshPhysicalMaterial({
+            color: 0xffc66d,
+            roughness: 0.18,
+            clearcoat: 0.9,
+            emissive: 0xff9f24,
+            emissiveIntensity: 0.72,
+          });
+          const matNitrogen = new THREE.MeshPhysicalMaterial({
+            color: 0x6bff8e,
+            roughness: 0.18,
+            clearcoat: 0.9,
+            emissive: 0x2ef06d,
+            emissiveIntensity: 0.78,
+          });
+          const matBond = new THREE.MeshStandardMaterial({
+            color: 0x8ef5ad,
+            roughness: 0.28,
+            metalness: 0.15,
+            emissive: 0x27b056,
+            emissiveIntensity: 0.4,
+          });
+
+          const atomMeshes: Array<{ mesh: InstanceType<typeof THREE.Mesh>; home: InstanceType<typeof THREE.Vector3> }> = [];
+          const atomPts = atomDefs.map(([x, y, z]) => new THREE.Vector3(x * molScale, y * molScale + 0.14, z * molScale));
+
+          atomDefs.forEach(([, , , elem], i) => {
+            const m = new THREE.Mesh(
+              atomGeo,
+              elem === "O" ? matOxygen : elem === "N" ? matNitrogen : matCarbon
+            );
+            const r = elem === "C" ? 0.058 : 0.072;
+            m.scale.setScalar(r);
+            m.position.copy(atomPts[i]);
+            moleculeGroup.add(m);
+            atomMeshes.push({ mesh: m, home: atomPts[i].clone() });
+          });
+
+          const upAxis = new THREE.Vector3(0, 1, 0);
+          bondDefs.forEach(([a, b]) => {
+            const p0 = atomPts[a];
+            const p1 = atomPts[b];
+            const diff = new THREE.Vector3().subVectors(p1, p0);
+            const len = diff.length();
+            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, len, 10), matBond);
+            cyl.position.copy(p0).addScaledVector(diff, 0.5);
+            cyl.quaternion.setFromUnitVectors(upAxis, diff.clone().normalize());
+            moleculeGroup.add(cyl);
+          });
+
+          // Load Blender-modeled Draco GLBs (capsule-hero + floating pharma props)
+          const dracoLoader = new DRACOLoader();
+          dracoLoader.setDecoderPath("/draco/");
+          const gltfLoader = new GLTFLoader();
+          gltfLoader.setDRACOLoader(dracoLoader);
+
+          let tabRound: InstanceType<typeof THREE.Object3D> | null = null;
+          let tabCaplet: InstanceType<typeof THREE.Object3D> | null = null;
+
+          try {
+            const [capsuleGltf, propsGltf] = await Promise.all([
+              gltfLoader.loadAsync("/models/capsule-hero.glb"),
+              gltfLoader.loadAsync("/models/pharma-props.glb"),
+            ]);
+            if (disposed) {
+              dracoLoader.dispose();
+              return;
+            }
+
+            // Place Blender capsule meshes into capGroup & bodyGroup and tune PBR transmission
+            const capNodes: InstanceType<typeof THREE.Object3D>[] = [];
+            const bodyNodes: InstanceType<typeof THREE.Object3D>[] = [];
+
+            capsuleGltf.scene.traverse((obj) => {
+              if ((obj as InstanceType<typeof THREE.Mesh>).isMesh) {
+                const mesh = obj as InstanceType<typeof THREE.Mesh>;
+                const mat = mesh.material as InstanceType<typeof THREE.MeshPhysicalMaterial>;
+                if (mat && mat.isMeshStandardMaterial) {
+                  mat.envMapIntensity = 0.62;
+                  if (mesh.name.includes("Cap_Amber")) {
+                    mat.color.setHex(0xe87b0c);
+                    mat.emissive.setHex(0x5c2800);
+                    mat.emissiveIntensity = 0.25;
+                    mat.roughness = 0.09;
+                    mat.metalness = 0.04;
+                    mat.clearcoat = 1.0;
+                    mat.clearcoatRoughness = 0.03;
+                    mat.ior = 1.49;
+                    mat.transmission = 0.38;
+                    mat.thickness = 0.85;
+                    mat.attenuationColor = new THREE.Color(0xc95a00);
+                    mat.attenuationDistance = 0.55;
+                    mat.transparent = true;
+                    mat.opacity = 0.92;
+                  } else if (mesh.name.includes("Body_Green")) {
+                    mat.color.setHex(0x14b84b);
+                    mat.emissive.setHex(0x064019);
+                    mat.emissiveIntensity = 0.28;
+                    mat.roughness = 0.10;
+                    mat.metalness = 0.04;
+                    mat.clearcoat = 1.0;
+                    mat.clearcoatRoughness = 0.03;
+                    mat.ior = 1.49;
+                    mat.transmission = 0.44;
+                    mat.thickness = 0.85;
+                    mat.attenuationColor = new THREE.Color(0x0a8a35);
+                    mat.attenuationDistance = 0.55;
+                    mat.transparent = true;
+                    mat.opacity = 0.88;
+                  }
+                  mat.needsUpdate = true;
+                }
+              }
+            });
+
+            // Reparent top-level meshes cleanly
+            [...capsuleGltf.scene.children].forEach((child) => {
+              if (child.name.includes("Cap_Amber")) {
+                capNodes.push(child);
+              } else {
+                bodyNodes.push(child);
+              }
+            });
+            capNodes.forEach((n) => capGroup.add(n));
+            bodyNodes.forEach((n) => bodyGroup.add(n));
+
+            // Add subtle floating scored tablet & caplet in background depth corners
+            propsGltf.scene.traverse((obj) => {
+              if ((obj as InstanceType<typeof THREE.Mesh>).isMesh) {
+                const mesh = obj as InstanceType<typeof THREE.Mesh>;
+                const mat = mesh.material as InstanceType<typeof THREE.MeshStandardMaterial>;
+                if (mat && mat.isMeshStandardMaterial) {
+                  mat.envMapIntensity = 0.32;
+                  mat.color.multiplyScalar(0.68);
+                  mat.roughness = Math.max(mat.roughness, 0.48);
+                }
+                if (mesh.name === "SM_Tablet_Round_Scored") {
+                  tabRound = mesh.clone();
+                } else if (mesh.name === "SM_Tablet_Caplet_Scored") {
+                  tabCaplet = mesh.clone();
+                }
+              }
+            });
+
+            if (tabRound) {
+              const t = tabRound as InstanceType<typeof THREE.Object3D>;
+              t.position.set(-1.55, 1.08, -1.2);
+              t.scale.setScalar(0.55);
+              t.rotation.set(0.85, 0.35, -0.4);
+              propsGroup.add(t);
+            }
+            if (tabCaplet) {
+              const c = tabCaplet as InstanceType<typeof THREE.Object3D>;
+              c.position.set(1.52, -0.96, -1.15);
+              c.scale.setScalar(0.48);
+              c.rotation.set(0.65, -0.5, 0.55);
+              propsGroup.add(c);
+            }
+          } catch (err) {
+            console.error("[MedSaver 3D] Failed to load Blender GLB:", err);
+            dracoLoader.dispose();
+            return;
+          }
+
+          // Interaction: drag to orbit, double-click/tap to toggle split, scroll parallax
+          let dragging = false;
           let lastX = 0;
           let lastY = 0;
           let targetRotY = 0.25;
-          let targetRotX = 0.14;
+          let targetRotX = 0.12;
           let curRotY = 0.25;
-          let curRotX = 0.14;
-          let curSplit = splitRef.current ? 1 : 0;
-          let visible = true;
+          let curRotX = 0.12;
+          let splitAmount = splitRef.current ? 1 : 0;
+          let scrollBoost = 0;
 
           const onPointerDown = (e: PointerEvent) => {
-            isDragging = true;
+            dragging = true;
             lastX = e.clientX;
             lastY = e.clientY;
+            renderer.domElement.setPointerCapture(e.pointerId);
           };
           const onPointerMove = (e: PointerEvent) => {
-            if (isDragging) {
-              const dx = e.clientX - lastX;
-              const dy = e.clientY - lastY;
-              lastX = e.clientX;
-              lastY = e.clientY;
-              targetRotY += dx * 0.01;
-              targetRotX = Math.max(-0.7, Math.min(0.7, targetRotX + dy * 0.008));
-            } else {
-              const rect = container.getBoundingClientRect();
-              const nx = (e.clientX - rect.left) / rect.width - 0.5;
-              const ny = (e.clientY - rect.top) / rect.height - 0.5;
-              targetRotY = 0.25 + nx * 0.55;
-              targetRotX = 0.14 + ny * 0.32;
+            if (!dragging) return;
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            targetRotY += dx * 0.011;
+            targetRotX = Math.max(-0.65, Math.min(0.65, targetRotX + dy * 0.009));
+          };
+          const onPointerUp = (e: PointerEvent) => {
+            dragging = false;
+            try {
+              renderer.domElement.releasePointerCapture(e.pointerId);
+            } catch {
+              /* ignore */
             }
           };
-          const onPointerUp = () => {
-            isDragging = false;
+          const onScroll = () => {
+            scrollBoost = Math.min(0.28, window.scrollY / 900);
           };
-
-          container.addEventListener("pointerdown", onPointerDown);
-          window.addEventListener("pointermove", onPointerMove);
-          window.addEventListener("pointerup", onPointerUp);
-
-          // Pause animation when scrolled off-screen to keep mobile battery cool
-          const io = new IntersectionObserver(
-            (entries) => {
-              visible = entries[0]?.isIntersecting ?? true;
-            },
-            { threshold: 0.05 }
-          );
-          io.observe(container);
-
-          // Responsive resize
-          const ro = new ResizeObserver(() => {
-            if (!container || disposed) return;
-            const w = container.clientWidth || 320;
-            const h = container.clientHeight || 320;
+          const onResize = () => {
+            if (!container) return;
+            const w = container.clientWidth || 420;
+            const h = container.clientHeight || 380;
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
             renderer.setSize(w, h);
-          });
-          ro.observe(container);
+          };
+
+          renderer.domElement.addEventListener("pointerdown", onPointerDown);
+          renderer.domElement.addEventListener("pointermove", onPointerMove);
+          renderer.domElement.addEventListener("pointerup", onPointerUp);
+          renderer.domElement.addEventListener("pointercancel", onPointerUp);
+          window.addEventListener("scroll", onScroll, { passive: true });
+          window.addEventListener("resize", onResize);
 
           const clock = new THREE.Clock();
           const animate = () => {
             if (disposed) return;
-            rafId = requestAnimationFrame(animate);
-            if (!visible) return;
-
+            rafId = window.requestAnimationFrame(animate);
             const t = clock.getElapsedTime();
-            const scrollFactor = Math.min(1, window.scrollY / 360);
-            const wantSplit = splitRef.current ? 1 : scrollFactor * 0.85;
-            curSplit += (wantSplit - curSplit) * 0.075;
 
+            if (!dragging) {
+              targetRotY += 0.0038;
+            }
             curRotY += (targetRotY - curRotY) * 0.08;
             curRotX += (targetRotX - curRotX) * 0.08;
 
-            root.rotation.y = curRotY + t * 0.28;
-            root.rotation.x = curRotX + Math.sin(t * 0.7) * 0.06;
-            root.position.y = Math.sin(t * 1.1) * 0.08;
+            const desiredSplit = splitRef.current ? 1 : 0;
+            splitAmount += (desiredSplit - splitAmount) * 0.085;
+            const effectiveSplit = Math.min(1.2, splitAmount + scrollBoost * splitAmount);
 
-            // Split capsule halves smoothly to reveal molecule
-            topHalf.position.y = curSplit * 0.76;
-            topHalf.rotation.z = -curSplit * 0.14;
-            botHalf.position.y = -curSplit * 0.76;
-            botHalf.rotation.z = curSplit * 0.14;
+            root.rotation.y = curRotY;
+            root.rotation.x = curRotX + Math.sin(t * 0.7) * 0.04;
+            root.position.y = Math.sin(t * 1.15) * 0.055;
 
-            // Molecule scales and spins inside the split chamber
-            const molScale = 0.25 + curSplit * 0.82;
-            molecule.scale.setScalar(molScale);
-            molecule.rotation.y = -t * 0.85;
-            molecule.rotation.x = Math.sin(t * 0.6) * 0.35;
+            // Smooth split separation & tilt of the Blender cap and body
+            capGroup.position.y = effectiveSplit * 0.56;
+            capGroup.rotation.z = -effectiveSplit * 0.16;
+            capGroup.rotation.x = effectiveSplit * 0.08;
 
-            reticleGroup.rotation.z = -t * 0.1;
-            reticleGroup.rotation.y = curRotY * 0.25;
+            bodyGroup.position.y = -effectiveSplit * 0.50;
+            bodyGroup.rotation.z = effectiveSplit * 0.11;
+            bodyGroup.rotation.x = -effectiveSplit * 0.06;
+
+            // Molecule assembles and spins cleanly inside the open gap
+            const molVis = Math.max(0.001, splitAmount);
+            moleculeGroup.scale.setScalar(0.35 + molVis * 0.65);
+            moleculeGroup.rotation.y = 0.25 - t * 0.28 + (1 - splitAmount) * 1.4;
+            moleculeGroup.rotation.z = Math.sin(t * 0.8) * 0.12;
+            moleculeGroup.visible = splitAmount > 0.06;
+            coreGlow.intensity = 0.6 + splitAmount * 2.2;
+
+            // Gentle drift on floating tablet props
+            if (tabRound) {
+              const tr = tabRound as InstanceType<typeof THREE.Object3D>;
+              tr.rotation.y = 0.35 + t * 0.28 + curRotY * 0.15;
+              tr.position.y = 1.08 + Math.sin(t * 0.9) * 0.07;
+            }
+            if (tabCaplet) {
+              const tc = tabCaplet as InstanceType<typeof THREE.Object3D>;
+              tc.rotation.x = 0.65 + t * 0.22;
+              tc.rotation.z = 0.55 + Math.cos(t * 0.7) * 0.15;
+              tc.position.y = -0.96 + Math.cos(t * 0.85) * 0.07;
+            }
+
+            outerRing.rotation.z = t * 0.06;
+            innerRing.rotation.z = -t * 0.09;
 
             renderer.render(scene, camera);
           };
 
-          setReady3d(true);
           animate();
+          setReady3d(true);
 
           cleanupFns.push(() => {
-            container.removeEventListener("pointerdown", onPointerDown);
-            window.removeEventListener("pointermove", onPointerMove);
-            window.removeEventListener("pointerup", onPointerUp);
-            io.disconnect();
-            ro.disconnect();
-            topGeo.dispose();
-            botGeo.dispose();
-            bandGeo.dispose();
-            atomGeo.dispose();
-            bondGeo.dispose();
-            outerRingGeo.dispose();
-            tickGeo.dispose();
-            topMat.dispose();
-            botMat.dispose();
-            bandMat.dispose();
-            carbonMat.dispose();
-            oxygenMat.dispose();
-            nitrogenMat.dispose();
-            bondMat.dispose();
-            outerRingMat.dispose();
-            tickMat.dispose();
+            window.cancelAnimationFrame(rafId);
+            renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+            renderer.domElement.removeEventListener("pointermove", onPointerMove);
+            renderer.domElement.removeEventListener("pointerup", onPointerUp);
+            renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+            window.removeEventListener("scroll", onScroll);
+            window.removeEventListener("resize", onResize);
+            dracoLoader.dispose();
+            envRT.dispose();
+            pmrem.dispose();
+            scene.traverse((obj) => {
+              if ((obj as InstanceType<typeof THREE.Mesh>).isMesh) {
+                const mesh = obj as InstanceType<typeof THREE.Mesh>;
+                mesh.geometry?.dispose();
+                if (Array.isArray(mesh.material)) {
+                  mesh.material.forEach((m) => m.dispose());
+                } else {
+                  mesh.material?.dispose();
+                }
+              }
+            });
             renderer.dispose();
           });
         })
         .catch(() => {
-          // Graceful fallback to static poster
+          // Gracefully remain on the Blender Cycles poster fallback
         });
-    }, 120);
+    }, 60);
 
     return () => {
       disposed = true;
       window.clearTimeout(startTimer);
-      cancelAnimationFrame(rafId);
       cleanupFns.forEach((fn) => fn());
     };
   }, []);
 
   return (
-    <div className="reticle-box relative flex flex-col border border-[#6bff8e]/30 bg-[#09110d]/92 shadow-[0_24px_70px_rgba(0,0,0,0.7)]">
-      {/* Top optical HUD bar */}
-      <div className="font-mono-tech flex items-center justify-between border-b border-[#6bff8e]/15 px-4 py-2.5 text-[10px] uppercase tracking-[0.15em] text-[#9bb5a5]">
-        <span>3D SPECTROSCOPY · PARACETAMOL 650MG</span>
-        <span className="text-[#6bff8e]">PMBJP #511</span>
+    <div className="reticle-box relative overflow-hidden border border-[#6bff8e]/25 bg-[#070b09]">
+      {/* Top optical telemetry bar */}
+      <div className="flex items-center justify-between border-b border-[#6bff8e]/15 bg-[#0a120e] px-3.5 py-2">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-[#6bff8e] shadow-[0_0_8px_#6bff8e]" />
+          <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9bb5a5]">
+            3D SPECTROSCOPY · PARACETAMOL 650MG
+          </span>
+        </div>
+        <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[#6bff8e]">
+          PMBJP #511
+        </span>
       </div>
 
-      {/* 3D Interactive Stage */}
-      <div className="relative h-[300px] w-full cursor-grab active:cursor-grabbing sm:h-[340px]">
+      {/* 3D Canvas Stage */}
+      <div className="relative h-[320px] w-full sm:h-[380px]">
+        {/* Real Blender Cycles beauty poster stays visible until WebGL hydrates */}
+        <div
+          className={`absolute inset-0 transition-opacity duration-500 ${
+            ready3d ? "pointer-events-none opacity-0" : "opacity-100"
+          }`}
+        >
+          <StaticCapsulePoster split={split} />
+        </div>
+
         <div
           ref={hostRef}
-          className="h-full w-full"
-          aria-label="Interactive 3D split capsule revealing the shared Paracetamol molecule"
+          className="relative h-full w-full cursor-grab active:cursor-grabbing"
+          aria-label="Interactive 3D Blender-modeled split capsule comparing branded Dolo 650 against Jan Aushadhi generic Paracetamol 650mg"
         />
-        {!ready3d && (
-          <div className="pointer-events-none absolute inset-0">
-            <StaticCapsulePoster split={split} />
-          </div>
-        )}
 
-        {/* Floating callout tags tied to upper amber & lower phosphor halves */}
-        <div className="pointer-events-none absolute top-3 left-3 border border-[#ffb547]/45 bg-[#070b09]/85 px-2.5 py-1.5 backdrop-blur-xs">
+        {/* Floating price callouts */}
+        <div className="pointer-events-none absolute top-3 left-3 border border-[#ffb547]/40 bg-[#070b09]/85 px-2.5 py-1.5 backdrop-blur-xs">
           <div className="font-mono-tech text-[9px] uppercase tracking-wider text-[#ffb547]">
             BRANDED · DOLO 650
           </div>
