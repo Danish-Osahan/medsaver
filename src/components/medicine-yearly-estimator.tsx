@@ -6,6 +6,7 @@ import PillStacks3D from "@/components/pill-stacks-3d";
 import ShareSavingsCard from "@/components/share-savings-card";
 import { calculateYearlySavings, clampUnitsPerDay, formatInrWhole } from "@/lib/savings";
 import { playSfx } from "@/lib/sound";
+import { useDose } from "@/components/dose-context";
 
 type Props = {
   brandPricePerUnit: number;
@@ -23,7 +24,10 @@ export default function MedicineYearlyEstimator({
   unitLabel,
   layout = "wide",
 }: Props) {
-  const [unitsPerDay, setUnitsPerDay] = useState<number>(1);
+  const [localUnitsPerDay, setLocalUnitsPerDay] = useState<number>(1);
+  const sharedDose = useDose();
+  const unitsPerDay = sharedDose ? sharedDose.unitsPerDay : localUnitsPerDay;
+  const setUnitsPerDay = sharedDose ? sharedDose.setUnitsPerDay : setLocalUnitsPerDay;
   const stats = calculateYearlySavings({
     brandPricePerUnit,
     genericPricePerUnit,

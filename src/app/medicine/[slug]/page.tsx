@@ -9,6 +9,9 @@ import NppaCeiling from "@/components/nppa-ceiling";
 import ClassAlternativesSection from "@/components/class-alternatives";
 import { getNppaCeilingFor } from "@/lib/nppa-queries";
 import { getClassAlternatives } from "@/lib/alternatives-queries";
+import SameMedicinePrices from "@/components/same-medicine-prices";
+import { DoseProvider } from "@/components/dose-context";
+import { loadPriceComparison } from "@/lib/price-compare-queries";
 
 export const dynamic = "force-dynamic";
 
@@ -32,37 +35,6 @@ const FORM_LABEL: Record<string, string> = {
   other: "Medicine",
 };
 
-function SectionHeading({
-  id,
-  eyebrow,
-  title,
-  tone = "muted",
-}: {
-  id: string;
-  eyebrow: string;
-  title: string;
-  tone?: "muted" | "phosphor";
-}) {
-  return (
-    <div className="mb-5">
-      <div
-        className={
-          "font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] " +
-          (tone === "phosphor" ? "text-[var(--phosphor)]" : "text-[var(--ink-muted)]")
-        }
-      >
-        {eyebrow}
-      </div>
-      <h2
-        id={id}
-        className="font-display mt-1.5 text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl"
-      >
-        {title}
-      </h2>
-    </div>
-  );
-}
-
 export default async function MedicinePage({
   params,
 }: {
@@ -73,9 +45,14 @@ export default async function MedicinePage({
   if (!med) notFound();
 
   const bestJan = med.janMatches[0];
-  const [nppa, classAlternatives] = await Promise.all([
+  const [nppa, classAlternatives, priceComparison] = await Promise.all([
     getNppaCeilingFor(med.compositionKey, med.pricePerUnit, med.unitLabel, med.name),
     getClassAlternatives(med.compositionKey, med.isNti, med.ntiMolecules, med.dosageForm),
+    loadPriceComparison({
+      compositionKey: med.compositionKey,
+      reference: { pricePerUnit: med.pricePerUnit, unitLabel: med.unitLabel },
+      excludeMedicineId: med.id,
+    }),
   ]);
   const updatedDate = new Date(med.updatedAt).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -90,6 +67,7 @@ export default async function MedicinePage({
 
   return (
     <main className="film-wipe-enter mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-8 sm:py-10">
+      <DoseProvider>
       {/* Top utility strip */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
@@ -276,98 +254,24 @@ export default async function MedicinePage({
 
         {/* Detail sections */}
         <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-2 lg:space-y-16">
-          {/* Jan Aushadhi (PMBJP) Equivalents Ledger */}
-          {med.janMatches.length > 0 && (
-            <section aria-labelledby="jan-matches-heading">
-              <SectionHeading
-                id="jan-matches-heading"
-                eyebrow="Jan Aushadhi · PMBJP"
-                title={`Official Jan Aushadhi match${med.janMatches.length > 1 ? "es" : ""}`}
-                tone="phosphor"
-              />
-              <ul className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
-                {med.janMatches.map((j) => (
-                  <li
-                    key={j.code}
-                    className="flex flex-wrap items-center justify-between gap-4 px-1 py-5 transition hover:bg-[var(--bg-hover)] sm:px-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/generic/${j.code}`}
-                        className="font-display text-base font-bold text-[var(--ink-primary)] transition hover:text-[var(--phosphor)] sm:text-lg"
-                      >
-                        {j.product}
-                      </Link>
-                      <p className="font-mono-tech mt-1 text-xs text-[var(--ink-muted)]">
-                        PMBJP #{j.code} · {j.unit} · PACK MRP {inr(j.mrp)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-mono-tech text-xl font-bold tabular-nums text-[var(--phosphor)]">
-                        {inr(j.pricePerUnit)}
-                        <span className="text-xs font-normal text-[var(--ink-secondary)]">/{j.unitLabel}</span>
-                      </div>
-                      {j.savingsPct > 0 && (
-                        <span className="font-mono-tech mt-1 inline-block text-[11px] font-bold uppercase tracking-wider text-[var(--phosphor)]">
-                          {j.savingsPct}% lower
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Cheapest Same-Composition Branded Alternatives */}
-          {med.cheaperBrands.length > 0 && (
-            <section aria-labelledby="cheaper-brands-heading">
-              <SectionHeading
-                id="cheaper-brands-heading"
-                eyebrow="Same composition · other brands"
-                title="Cheaper branded alternatives"
-              />
-              <ul className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
-                {med.cheaperBrands.map((alt) => {
-                  const barPct =
-                    med.pricePerUnit > 0
-                      ? Math.max(8, Math.min(100, Math.round((alt.pricePerUnit / med.pricePerUnit) * 100)))
-                      : 100;
-                  return (
-                    <li
-                      key={alt.slug}
-                      className="flex flex-wrap items-center justify-between gap-4 px-1 py-4 transition hover:bg-[var(--bg-hover)] sm:px-2"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={`/medicine/${alt.slug}`}
-                          className="font-display text-[15px] font-bold text-[var(--ink-primary)] transition hover:text-[var(--phosphor)]"
-                        >
-                          {alt.name}
-                        </Link>
-                        <p className="truncate text-xs text-[var(--ink-muted)]">
-                          {alt.manufacturer} · {alt.packSizeLabel} (MRP {inr(alt.mrp)})
-                        </p>
-                        <div className="mt-2 h-1 w-full max-w-xs bg-[var(--bg-panel)]" aria-hidden="true">
-                          <div className="h-full bg-[var(--ink-secondary)]/65" style={{ width: `${barPct}%` }} />
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-mono-tech text-base font-bold tabular-nums text-[var(--ink-primary)]">
-                          {inr(alt.pricePerUnit)}
-                          <span className="text-xs font-normal text-[var(--ink-muted)]">/{alt.unitLabel}</span>
-                        </div>
-                        {alt.savingsPct > 0 && (
-                          <div className="font-mono-tech text-[11px] font-semibold text-[var(--phosphor)]">
-                            -{alt.savingsPct}%
-                          </div>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+          {/* Same medicine, lower price: Jan Aushadhi + same-composition brands in one ranked list */}
+          {priceComparison && (
+            <SameMedicinePrices
+              reference={{
+                kind: "brand",
+                name: med.name,
+                manufacturer: med.manufacturer,
+                packLabel: med.packSizeLabel,
+                mrp: med.mrp,
+                pricePerUnit: med.pricePerUnit,
+                unitLabel: med.unitLabel,
+              }}
+              rows={priceComparison.rows}
+              excluded={priceComparison.excluded}
+              janNotCheaper={priceComparison.janNotCheaper}
+              brandBeatsJan={priceComparison.brandBeatsJan}
+              ownDoseControl={!bestJan}
+            />
           )}
 
           {classAlternatives && <ClassAlternativesSection data={classAlternatives} />}
@@ -404,6 +308,7 @@ export default async function MedicinePage({
       <div className="mt-14">
         <MedicalDisclaimer />
       </div>
+      </DoseProvider>
     </main>
   );
 }

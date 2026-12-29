@@ -8,6 +8,8 @@ import NppaCeiling from "@/components/nppa-ceiling";
 import ClassAlternativesSection from "@/components/class-alternatives";
 import { getNppaCeilingFor } from "@/lib/nppa-queries";
 import { getClassAlternatives } from "@/lib/alternatives-queries";
+import SameMedicinePrices from "@/components/same-medicine-prices";
+import { loadPriceComparison } from "@/lib/price-compare-queries";
 
 export const dynamicParams = true;
 
@@ -28,9 +30,14 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
   if (!g) notFound();
 
   const perU = g.mrp / (g.unitCount > 0 ? g.unitCount : 1);
-  const [nppa, classAlternatives] = await Promise.all([
+  const [nppa, classAlternatives, priceComparison] = await Promise.all([
     getNppaCeilingFor(g.compositionKey, perU, g.unitLabel, g.product),
     getClassAlternatives(g.compositionKey, g.isNti, [], g.dosageForm),
+    loadPriceComparison({
+      compositionKey: g.compositionKey ?? "",
+      reference: { pricePerUnit: perU, unitLabel: g.unitLabel },
+      excludeJanCode: g.code,
+    }),
   ]);
   const updatedDate = new Date(g.updatedAt).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -101,6 +108,25 @@ export default async function GenericPage({ params }: { params: Promise<{ code: 
           <MoleculeSection molecule={g.product} cids={g.cids} />
 
           {classAlternatives && <ClassAlternativesSection data={classAlternatives} />}
+
+          {priceComparison && (
+            <SameMedicinePrices
+              reference={{
+                kind: "jan",
+                name: g.product,
+                manufacturer: "Jan Aushadhi · PMBJP #" + g.code,
+                packLabel: g.unit,
+                mrp: g.mrp,
+                pricePerUnit: perU,
+                unitLabel: g.unitLabel,
+              }}
+              rows={priceComparison.rows}
+              excluded={priceComparison.excluded}
+              janNotCheaper={priceComparison.janNotCheaper}
+              brandBeatsJan={priceComparison.brandBeatsJan}
+              ownDoseControl
+            />
+          )}
 
           {g.siblings.length > 0 && (
             <section aria-labelledby="siblings-heading">
